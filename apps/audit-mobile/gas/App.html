@@ -9,6 +9,18 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const site = c => DATA.sites.find(s => s.code === c);
 const sheetOf = (c, sh) => DATA.sheets.find(s => s.site === c && s.sheet === sh);
+const SV = (path, n) => `<svg width="${n || 22}" height="${n || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+const ICON = { // satu ikon garis per layanan (tanpa pustaka ikon dari luar)
+  EXPORT: SV('<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 14v5h14v-5"/>'),
+  IMPORT: SV('<path d="M12 4v11M8 11l4 4 4-4"/><path d="M5 14v5h14v-5"/>'),
+  TRUCKING: SV('<path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>'),
+  DC: SV('<path d="M3 10l9-6 9 6v10H3z"/><path d="M8 20v-6h8v6M8 17h8"/>'),
+  AREA: SV('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
+  CY: SV('<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 7v10M11 7v10M15 7v10"/>')
+};
+const TINT = {EXPORT:'sky', IMPORT:'lav', TRUCKING:'teal', DC:'vio', AREA:'pink', CY:'slate'}; // hiasan, bukan status
+const CHEV = SV('<path d="M9 6l6 6-6 6"/>', 20).replace('<svg ', '<svg class="chev" ');
+const initials = u => String(u.nama || u.email).split(/[\s.@]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
 
 /* ---------- server ---------- */
 function API(fn, ...args){
@@ -124,8 +136,8 @@ function go(v, push){
   if (['layanan','isi','ringkasan'].includes(v) && !S.D) v = 'dokumen';
   if (v === 'isi' && !curPart()) v = 'layanan';
   S.view = v;
-  document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v || (['layanan','isi','ringkasan'].includes(v) && a.dataset.v === 'dokumen')));
-  closeNav();
+  document.querySelectorAll('.nav a[data-v], .bnav a[data-v]').forEach(a => a.classList.toggle('on', a.dataset.v === v || (['layanan','isi','ringkasan'].includes(v) && a.dataset.v === 'dokumen')));
+  document.body.classList.toggle('focus', v === 'isi'); // bar bawah disembunyikan saat mengisi langkah
   ({dokumen:vDocs, layanan:vParts, isi:vFill, ringkasan:vSum, bantuan:vHelp})[v]();
   if (v !== 'isi') window.scrollTo(0, 0);
   if (push !== false) try { google.script.history.push({v}, {}, v); } catch(e){}
@@ -153,27 +165,28 @@ async function refreshDoc(){ // ambil isian auditor lain tanpa membuang antrean 
 async function vDocs(){
   loading('Memuat dokumen audit…');
   try { await drain(); } catch(e){}
-  try { const r = await API('apiBootstrap'); S.user = r.user; S.docs = r.docs; S.nextNo = r.nextNo; showUser(); }
+  try { const r = await API('apiBootstrap'); S.user = r.user; S.docs = r.docs; S.nextNo = r.nextNo; showUser(); setBadges(); }
   catch(e){ return failView(e, vDocs); }
   if (S.view !== 'dokumen') return;
   const row = d => {
     const s = site(d.site), t = d.sum, pr = t.total ? Math.round(t.done/t.total*100) : 0, pct = (t.C+t.NC) ? t.C/(t.C+t.NC) : null;
     return `<button class="doc" data-doc="${esc(d.id)}" type="button">
-      <span class="no">${esc(d.no)}</span>
-      <span>${isMdn(d) ? '<span class="pill p-mdn">SOP Medan</span> ' : ''}<span class="pill ${d.status === 'final' ? 'p-final">Final' : 'p-draft">Draft'}</span></span>
-      <span class="meta"><span><b>${esc(s ? s.name : d.site)}</b></span><span>${fmtDate(d.date)}</span>
-        <span>${t.done + '/' + t.total + ' langkah'}</span><span>Compliance ${pctTxt(pct)}</span><span>${esc(d.leadName || '')}</span></span>
+      <span class="tile">${esc(d.site)}</span>
+      <span class="dmain"><span class="dtop"><span class="no">${esc(d.no)}</span>${isMdn(d) ? '<span class="pill p-mdn">SOP Medan</span>' : ''}<span class="pill ${d.status === 'final' ? 'p-final">Final' : 'p-draft">Draft'}</span></span>
+        <span class="meta"><span><b>${esc(s ? s.name : d.site)}</b></span><span>${fmtDate(d.date)}</span>
+          <span>${t.done + '/' + t.total + ' langkah'}</span><span>Compliance ${pctTxt(pct)}</span><span class="ld">${esc(d.leadName || '')}</span></span></span>
+      ${CHEV}
       <span class="bar">${barI(pr)}</span></button>`; };
   const byUpd = (a,b) => (b.upd||0) - (a.upd||0);
   const now = S.docs.filter(d => !isHist(d)).sort(byUpd), old = S.docs.filter(isHist).sort((a,b) => String(a.no).localeCompare(String(b.no)));
   $('#view').innerHTML = `
     <div class="ph"><div><h1>Dokumen Audit</h1></div>
-      ${canWrite() ? '<button class="btn pri" id="newBtn" type="button">+ Buat dokumen audit</button>' : ''}</div>
+      ${canWrite() ? '<button class="btn pri go" id="newBtn" type="button">Buat dokumen audit</button>' : ''}</div>
     ${canWrite() ? '' : `<div class="err">${esc(S.user.email)} belum terdaftar sebagai auditor, jadi Anda hanya bisa melihat. Minta admin menambahkan email ini di sheet PENGGUNA.</div>`}
-    <div class="card"><div class="thead">Sedang berjalan</div>
-      <div class="docs">${now.map(row).join('') || '<div class="empty">Belum ada audit baru.</div>'}</div></div>
-    <div class="card"><div class="thead">Arsip Juli sampai September 2026</div>
-      <div class="docs">${old.map(row).join('') || '<div class="empty">Arsip belum diimpor. Admin perlu menjalankan setup() sekali lagi.</div>'}</div></div>
+    <section class="sec"><div class="thead">Sedang berjalan</div>
+      <div class="docs">${now.map(row).join('') || '<div class="empty">Belum ada audit baru.</div>'}</div></section>
+    <section class="sec"><div class="thead">Arsip Juli sampai September 2026</div>
+      <div class="docs">${old.map(row).join('') || '<div class="empty">Arsip belum diimpor. Admin perlu menjalankan setup() sekali lagi.</div>'}</div></section>
 `;
   const nb = $('#newBtn'); if (nb) nb.onclick = openNew;
   document.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { S.part = null; openDoc(b.dataset.doc); });
@@ -194,7 +207,7 @@ function openNew(){
         <small>Tidak bisa diubah setelah dokumen dibuat.</small></div>
     </div>
     <div id="newErr"></div>
-    <div class="row"><button class="btn ghost" type="button" id="cancel">Batal</button><button class="btn pri" type="submit" id="mk">Buat dokumen</button></div>
+    <div class="row"><button class="btn ghost" type="button" id="cancel">Batal</button><button class="btn pri go" type="submit" id="mk">Buat dokumen</button></div>
   </form></div>`;
   const sync = () => { const c = $('#fSite').value, s = site(c);
     $('#fullRow').hidden = !s.sheets.includes('TRUCKING'); if (!s.sheets.includes('TRUCKING')) $('#fFull').checked = false;
@@ -230,15 +243,16 @@ function vParts(){
   const cards = parts(d).map(p => { const t = stats(p), pr = t.total ? Math.round(t.done/t.total*100) : 0;
     const never = sheetOf(d.site, p.sheet).items.every(i => (prevOf(i,p).g || 'P') === 'P');
     return `<button class="part" data-part="${p.key}" type="button">
-      <h3>${esc(p.label)}</h3>
-      ${never ? '<span class="pill p-opt" style="align-self:flex-start">Belum pernah diaudit</span>' : ''}
-      <div class="k"><span>${t.done + '/' + t.total + ' langkah'}</span><span>Comply ${pctTxt(t.pct)}</span></div>
-      <div class="bar">${barI(pr)}</div>
+      <span class="ptile tn-${TINT[p.sheet] || 'lav'}">${ICON[p.sheet] || ICON.EXPORT}</span>
+      <span class="pmain"><b class="ptitle">${esc(p.label)}</b><span class="psub">${t.done + '/' + t.total + ' langkah · Comply ' + pctTxt(t.pct)}</span></span>
+      ${CHEV}
+      ${never ? '<span class="pill p-opt pn">Belum pernah diaudit</span>' : ''}
+      <span class="bar">${barI(pr)}</span>
       ${t.need ? `<span class="warn">${t.need} NC belum ada temuan</span>` : ''}</button>`; }).join('');
   $('#view').innerHTML = `
     <div class="crumb"><a href="#" data-go="dokumen">Dokumen audit</a><span>/</span><span>${esc(d.no)}</span></div>
     <div class="ph"><div><h1>${esc(s.name)}</h1>${isHist(d) ? '<p>Arsip, hanya bisa dibaca.</p>' : ''}</div>
-      <button class="btn" type="button" data-go="ringkasan">Lihat ringkasan</button></div>
+      <button class="btn go" type="button" data-go="ringkasan">Lihat ringkasan</button></div>
     ${docHead()}
     <div class="parts">${cards}</div>`;
   document.querySelectorAll('[data-part]').forEach(b => b.onclick = () => { S.part = b.dataset.part; S.sec = null; go('isi'); });
@@ -271,7 +285,7 @@ function vFill(){
     <div class="seg2" role="group" aria-label="Saring langkah">
       ${[['all','Semua'],['todo','Belum lengkap'],['nc','Ada NC']].map(([k,l]) => `<button class="chip ${filt === k ? 'on' : ''}" data-f="${k}" type="button">${l}</button>`).join('')}</div>
     <div id="steps" style="display:flex;flex-direction:column;gap:12px">${list.map(i => stepCard(p, i, lock)).join('') || '<div class="card empty">Tidak ada langkah dengan saringan ini.</div>'}</div>
-    ${nx ? `<button class="btn block" id="nextSec" data-to="${nx.id}" type="button">Lanjut ke ${esc(nx.id)}: ${esc(nx.name)}</button>`
+    ${nx ? `<button class="btn block go" id="nextSec" data-to="${nx.id}" type="button">Lanjut ke ${esc(nx.id)}: ${esc(nx.name)}</button>`
          : `<button class="btn pri block" type="button" data-go="layanan">Kembali ke daftar layanan</button>`}`;
   if (Object.keys(Q).length) setSaved('pending'); else if (S.D.doc.upd) setSaved('ok');
   document.querySelectorAll('[data-sec]').forEach(b => b.onclick = () => { S.sec = b.dataset.sec; vFill(); window.scrollTo(0,0); });
@@ -419,13 +433,27 @@ function vHelp(){
 /* ---------- shell ---------- */
 let tT; function toast(m){ let el = $('.toast'); if (!el){ el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role','status'); document.body.appendChild(el); }
   el.textContent = m; el.hidden = false; clearTimeout(tT); tT = setTimeout(() => el.hidden = true, 3200); }
-function closeNav(){ $('#nav').classList.remove('open'); $('#scrim').classList.remove('open'); }
-function showUser(){ if (!S.user) return; $('#userEm').textContent = S.user.email;
-  $('#userAv').textContent = String(S.user.nama || S.user.email).split(/[\s.@]+/).filter(Boolean).slice(0,2).map(w => w[0].toUpperCase()).join(''); }
-$('#menuBtn').onclick = () => { $('#nav').classList.add('open'); $('#scrim').classList.add('open'); };
-$('#navClose').onclick = closeNav; $('#scrim').onclick = closeNav;
+function showUser(){ if (!S.user) return; $('#userEm').textContent = S.user.email; $('#userAv').textContent = initials(S.user);
+  const w = canWrite(); $('#fab').hidden = !w; $('#bnav').classList.toggle('nofab', !w); }
+function setBadges(){ const n = S.docs.filter(d => !isHist(d) && d.status !== 'final').length; // jumlah dokumen yang masih draft
+  ['#navBadge', '#bnBadge'].forEach(id => { const el = $(id); el.textContent = n; el.hidden = !n; }); }
+function openAccount(){
+  if (!S.user) return toast('Data akun belum dimuat. Coba lagi sebentar.');
+  const role = {admin:'Admin', auditor:'Auditor'}[S.user.peran] || 'Hanya lihat';
+  $('#layer').innerHTML = `<div class="sheet" id="sheet"><div class="card" role="dialog" aria-label="Akun saya">
+    <div class="acc"><span class="av">${esc(initials(S.user))}</span><div style="min-width:0"><b>${esc(S.user.nama)}</b><small>${esc(S.user.email)}</small></div></div>
+    <div class="kv"><small>Peran</small><b>${role}</b></div>
+    ${canWrite() ? '' : '<div class="err">Akun ini belum terdaftar sebagai auditor. Minta admin menambahkan emailnya di sheet PENGGUNA.</div>'}
+    <div class="row"><button class="btn" id="accClose" type="button">Tutup</button></div></div></div>`;
+  const close = () => $('#layer').innerHTML = '';
+  $('#accClose').onclick = close; $('#sheet').onclick = e => { if (e.target.id === 'sheet') close(); };
+}
+$('#fab').onclick = () => { if (!S.user) return toast('Data akun belum dimuat. Coba lagi sebentar.'); openNew(); };
+$('#userAv').onclick = openAccount; $('#bnAcc').onclick = openAccount;
+try { if (localStorage.getItem('mkt-nav-rail') === '1') $('#shell').classList.add('rail'); } catch(e){}
+$('#navRail').onclick = () => { const on = $('#shell').classList.toggle('rail'); try { localStorage.setItem('mkt-nav-rail', on ? '1' : '0'); } catch(e){} };
 document.addEventListener('click', e => {
-  const a = e.target.closest('[data-go], .nav a[data-v]'); if (!a) return;
+  const a = e.target.closest('[data-go], .nav a[data-v], .bnav a[data-v]'); if (!a) return;
   e.preventDefault(); const v = a.dataset.go || a.dataset.v;
   if (v === 'layanan') refreshDoc();
   go(v);
