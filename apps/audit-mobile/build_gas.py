@@ -10,8 +10,12 @@ ab = lambda v: AB.get(v) if isinstance(v, str) else None
 
 # ---------- Data.html ----------
 OFF = json.loads((R/'data/audit_official_summary.json').read_text())  # nilai resmi dari sheet SUMMARY tiap file audit
+CATS = json.loads((R/'data/audit_official_cats.json').read_text())  # sheet CATEGORY SUMMARY tiap file audit
+COVER = json.loads((R/'data/audit_cover_ref.json').read_text())  # sheet COVER tiap file audit: acuan isian cover dan indeks SOP audit berikutnya
+for k, v in CATS.items():
+    if OFF.get(k) is not None: OFF[k]['cats'] = v
 sites = [{k:s[k] for k in ('code','name','audit_no','date','sheets','template')}
-         | {'units': s.get('units', {}), 'lead': s.get('lead_auditor', ''), 'official': OFF.get(s['code'])} for s in d['sites']]
+         | {'units': s.get('units', {}), 'lead': s.get('lead_auditor', ''), 'official': OFF.get(s['code']), 'cover': COVER.get(s['code'])} for s in d['sites']]
 sheets = []
 for s in d['sheets']:
     secs = [{'id':x['id'],'name':x['name'],'sop':x['sop'],

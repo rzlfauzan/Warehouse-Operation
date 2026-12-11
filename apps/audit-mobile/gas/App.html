@@ -33,9 +33,14 @@ function API(fn, ...args){
 }
 
 /* ---------- state ---------- */
-const S = {user:null, docs:[], nextNo:'', D:null, part:null, sec:null, view:'dokumen'};
+const S = {user:null, staff:[], docs:[], nextNo:'', D:null, part:null, sec:null, view:'dokumen'};
 const canWrite = () => S.user && (S.user.peran === 'admin' || S.user.peran === 'auditor');
-const isLocked = () => !S.D || S.D.doc.status === 'final' || !canWrite();
+const meEm = () => String((S.user && S.user.email) || '').toLowerCase();
+const isLead = d => !!d && !!d.lead && String(d.lead).toLowerCase() === meEm();
+const isMem = d => !!canWrite() && !!d && (isLead(d) || (d.members || []).some(m => String(m.email).toLowerCase() === meEm())); // hanya lead dan anggota auditor di cover
+const isBH = d => !!d && !!d.bhEmail && String(d.bhEmail).toLowerCase() === meEm();
+const isLocked = () => !S.D || S.D.doc.status === 'final' || !isMem(S.D.doc);
+const NOT_MEM = 'Dokumen ini hanya bisa diisi oleh lead auditor dan anggota auditor yang tercatat di cover. Minta lead auditor menambahkan akun Anda di Cover.';
 
 /* ---------- logika audit (sama dengan Code.gs) ---------- */
 function parts(doc){
@@ -74,12 +79,14 @@ function docStats(){
 const pctTxt = v => v == null ? '–' : (v*100).toFixed(1).replace('.', ',') + '%';
 const MON = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const DAY = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
-const fmtDate = v => { // "Selasa, 8 Des 2026" atau "Senin–Selasa, 3–4 Agu 2026"
-  const s = String(v || ''), m = /^(\d{4})-(\d{2})-(\d{2})(?:\/(\d{2}))?/.exec(s); let y, mo, a, b = null;
-  if (m){ y = +m[1]; mo = +m[2] - 1; a = +m[3]; b = m[4] ? +m[4] : null; }
+const fmtDate = v => { // "Selasa, 8 Des 2026", "Senin–Selasa, 3–4 Agu 2026", atau lintas bulan "Selasa, 30 Sep 2026 – Kamis, 2 Okt 2026"
+  const s = String(v || ''), m = /^(\d{4})-(\d{2})-(\d{2})(?:\/(?:(\d{4})-(\d{2})-(\d{2})|(\d{2})))?/.exec(s); let y, mo, a, b = null, y2, mo2;
+  if (m){ y = +m[1]; mo = +m[2] - 1; a = +m[3]; y2 = y; mo2 = mo; if (m[4]){ y2 = +m[4]; mo2 = +m[5] - 1; b = +m[6]; } else if (m[7]) b = +m[7]; }
   else { const t = new Date(s); if (isNaN(t)) return s; y = t.getFullYear(); mo = t.getMonth(); a = t.getDate(); }
-  const dn = x => DAY[new Date(y, mo, x).getDay()];
-  return (b ? dn(a) + '–' + dn(b) + ', ' + a + '–' + b : dn(a) + ', ' + a) + ' ' + MON[mo] + ' ' + y; };
+  const dn = (yy, mm, x) => DAY[new Date(yy, mm, x).getDay()];
+  if (b && (y2 !== y || mo2 !== mo)) return `${dn(y, mo, a)}, ${a} ${MON[mo]} ${y} – ${dn(y2, mo2, b)}, ${b} ${MON[mo2]} ${y2}`;
+  if (b === a) b = null;
+  return (b ? dn(y, mo, a) + '–' + dn(y, mo, b) + ', ' + a + '–' + b : dn(y, mo, a) + ', ' + a) + ' ' + MON[mo] + ' ' + y; };
 const barCol = pr => `hsl(${Math.round(Math.max(0, Math.min(100, pr)) * 1.3)} 68% 44%)`; // 0% merah, 100% hijau
 const barI = pr => `<i style="width:${pr}%;background:${barCol(pr)}"></i>`;
 const isHist = d => String(d.id).indexOf('hist-') === 0;
@@ -137,12 +144,12 @@ window.addEventListener('beforeunload', e => { if (inflight || Object.keys(Q).le
 
 /* ---------- navigasi ---------- */
 function go(v, push){
-  if (['layanan','isi','ringkasan'].includes(v) && !S.D) v = 'dokumen';
+  if (['layanan','isi','ringkasan','ba'].includes(v) && !S.D) v = 'dokumen';
   if (v === 'isi' && !curPart()) v = 'layanan';
   S.view = v;
-  document.querySelectorAll('.nav a[data-v], .bnav a[data-v]').forEach(a => a.classList.toggle('on', a.dataset.v === v || (['layanan','isi','ringkasan'].includes(v) && a.dataset.v === 'dokumen') || (v === 'capadoc' && a.dataset.v === 'capa')));
+  document.querySelectorAll('.nav a[data-v], .bnav a[data-v]').forEach(a => a.classList.toggle('on', a.dataset.v === v || (['layanan','isi','ringkasan','ba'].includes(v) && a.dataset.v === 'dokumen') || (v === 'capadoc' && a.dataset.v === 'capa')));
   document.body.classList.toggle('focus', v === 'isi'); // bar bawah disembunyikan saat mengisi langkah
-  ({dokumen:vDocs, layanan:vParts, isi:vFill, ringkasan:vSum, bantuan:vHelp, dashboard:vDash, capa:vCapa, capadoc:vCapaDoc})[v]();
+  ({dokumen:vDocs, layanan:vParts, isi:vFill, ringkasan:vSum, ba:vBA, bantuan:vHelp, dashboard:vDash, capa:vCapa, capadoc:vCapaDoc})[v]();
   if (v !== 'isi') window.scrollTo(0, 0);
   if (push !== false) try { google.script.history.push({v}, {}, v); } catch(e){}
 }
@@ -171,7 +178,7 @@ let DQ = {q:'', st:'all', site:'all'};
 async function vDocs(){
   loading('Memuat dokumen audit…');
   try { await drain(); } catch(e){}
-  try { const r = await API('apiBootstrap'); S.user = r.user; S.docs = r.docs; S.nextNo = r.nextNo; showUser(); setBadges(); }
+  try { const r = await API('apiBootstrap'); S.user = r.user; S.docs = r.docs; S.staff = r.staff || []; S.nextNo = r.nextNo; showUser(); setBadges(); }
   catch(e){ return failView(e, vDocs); }
   if (S.view !== 'dokumen') return;
   const row = d => {
@@ -200,6 +207,7 @@ async function vDocs(){
   $('#view').innerHTML = `
     <div class="ph"><div><h1>Dokumen Audit</h1></div>
       ${canWrite() ? '<button class="btn pri go" id="newBtn" type="button">Buat dokumen audit</button>' : ''}</div>
+    ${S.docs.filter(d => !isHist(d) && isBH(d) && d.bhEmail && !d.conf).map(d => `<div class="card pad confbanner"><div><b>Menunggu konfirmasi Anda</b><br><small>${esc(d.no)} · ${esc((site(d.site) || {}).name || d.site)} · ${fmtDate(d.date)}. Auditor: ${esc([d.leadName].concat((d.members || []).map(m => m.nama)).join(', '))}</small></div><button class="btn pri sm" type="button" data-confirm="${esc(d.id)}">Konfirmasi</button></div>`).join('')}
     ${canWrite() ? '' : `<div class="err">${esc(S.user.email)} belum terdaftar sebagai auditor, jadi Anda hanya bisa melihat. Minta admin menambahkan email ini di sheet PENGGUNA.</div>`}
     <div class="searchbar">${SEARCH_ICO}<input id="dq" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Cari nomor, cabang, auditor, tanggal" aria-label="Cari dokumen audit" value="${esc(DQ.q)}"><button class="sclear" id="dqx" type="button" aria-label="Hapus pencarian" ${DQ.q ? '' : 'hidden'}>×</button></div>
     <div class="chips fchips" id="dchips" aria-label="Saring dokumen">${chipRow()}</div>
@@ -216,60 +224,186 @@ async function vDocs(){
   const nb = $('#newBtn'); if (nb) nb.onclick = openNew;
   bindDocs();
 }
-function openNew(){
+/* ---------- cover: dipakai saat membuat dokumen dan untuk mengubah cover ---------- */
+const KEP_JAB = ['Operational Dept. Head', 'Operational Sect. Head', 'Kepala Dept. Operasional', 'Operational Manager', 'Branch Operation Manager'];
+const addDays = (iso, n) => { const t = new Date(iso + 'T12:00:00'); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); };
+function coverRef(code){ // acuan isian: audit sebelumnya di cabang ini (dokumen terbaru yang punya cover), kalau belum ada pakai cover audit Jul-Sep
+  const s = site(code) || {}, prev = S.docs.filter(d => d.site === code && !isHist(d) && d.sop && d.sop.length).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+  const c = s.cover || {};
+  if (prev) return {from: `${prev.no} (${fmtDate(prev.date)})`, periode: prev.periode, dept: prev.dept, kepJab: prev.kepJab, kepNama: prev.kepNama, bhName: prev.bhName, bhEmail: prev.bhEmail, pic: prev.pic, sop: JSON.parse(JSON.stringify(prev.sop))};
+  return {from: s.audit_no ? `${s.audit_no} (${fmtDate(s.date)})` : '', periode: c.periode || '', dept: c.dept || '', kepJab: c.kepJab || '', kepNama: c.kepNama || '', bhName: c.bhNama || '', bhEmail: '', pic: c.pic || '', sop: JSON.parse(JSON.stringify(c.sop || []))};
+}
+function openNew(){ openCover(null); }
+function openCover(doc){
+  const edit = !!doc, hist = edit && isHist(doc);
+  const canEdit = !edit || ((isLead(doc) || (S.user && S.user.peran === 'admin')) && doc.status !== 'final');
   const today = new Date(Date.now() + 7*3600e3).toISOString().slice(0,10);
-  $('#layer').innerHTML = `<div class="sheet" id="sheet"><form class="card" id="newForm" novalidate>
-    <h2>Buat dokumen audit</h2>
+  const allAud = (S.staff || []).filter(p => p.peran === 'auditor' || p.peran === 'admin');
+  if (!allAud.some(p => p.email.toLowerCase() === meEm()) && S.user) allAud.unshift({nama: S.user.nama, email: S.user.email, peran: S.user.peran});
+  const auditors = allAud;
+  let v, sop;
+  const lock = () => { const c = $('#fSite').value; return c; };
+  const sopRow = (x, i) => `<div class="sopbox"><label class="chk sopr"><input type="checkbox" data-sop="${i}" ${x.ya ? 'checked' : ''}><span><b>${esc(x.no)}</b> ${esc(x.judul)}<small>${esc(x.sheet)}${x.rev ? ' · ' + esc(x.rev) : ''}${x.extra ? ' · ditambahkan manual' : ''}</small></span>${x.extra ? `<button type="button" class="xbtn" data-sopdel="${i}" aria-label="Hapus SOP">×</button>` : ''}</label></div>`;
+  $('#layer').innerHTML = `<div class="sheet" id="sheet"><form class="card" id="newForm" novalidate><fieldset id="covSet" style="border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:16px" ${canEdit ? '' : 'disabled'}>
+    <h2>${edit ? 'Cover ' + esc(doc.no) : 'Buat dokumen audit'}</h2>
+    ${edit && !canEdit ? `<div class="err">${doc.status === 'final' ? 'Dokumen sudah dikunci.' : 'Cover hanya bisa diubah oleh lead auditor atau admin.'}</div>` : ''}
     <div class="fgrid">
-      <div class="f"><label for="fNo">No. formulir</label><input class="in" id="fNo" readonly value="${esc(S.nextNo)}"></div>
-      <div class="f"><label for="fSite">Cabang</label><select class="in" id="fSite">${DATA.sites.map(s => `<option value="${s.code}">${esc(s.name)}</option>`).join('')}</select></div>
-      <div class="f"><label for="fDate">Tanggal audit</label><input class="in" type="date" id="fDate" value="${today}"></div>
-      <div class="f"><label for="fAud">Lead auditor</label><input class="in" id="fAud" readonly value="${esc(S.user.nama)}"><small>${esc(S.user.email)}</small></div>
-      <div class="f full"><label for="fPartner">Auditor pendamping (opsional)</label><input class="in" id="fPartner" placeholder="Nama auditor kedua"></div>
-      <div class="f full"><span style="font-size:12.5px;font-weight:600">Ikut diaudit (belum pernah diaudit sebelumnya)</span>
-        <label class="chk"><input type="checkbox" id="fCy"><span>CY Handling<small id="cyNote"></small></span></label>
-        <label class="chk" id="fullRow"><input type="checkbox" id="fFull"><span>Penarikan full container (Trucking)<small>Langkah 9 sampai 18, draf Rev.02</small></span></label>
-        <small>Tidak bisa diubah setelah dokumen dibuat.</small></div>
+      <div class="f"><label for="fNo">No. formulir</label><input class="in" id="fNo" readonly value="${esc(edit ? doc.no : S.nextNo)}"></div>
+      <div class="f"><label for="fSite">Cabang</label><select class="in" id="fSite" ${edit ? 'disabled' : ''}>${DATA.sites.map(s => `<option value="${s.code}">${esc(s.name)}</option>`).join('')}</select></div>
+      <div class="f"><label for="fDate">Tanggal mulai audit</label><input class="in" type="date" id="fDate"></div>
+      <div class="f"><label for="fEnd">Tanggal selesai audit</label><input class="in" type="date" id="fEnd"></div>
+      <div class="f"><label for="fPer">Periode yang dicakup</label><input class="in" id="fPer" maxlength="100" placeholder="Januari - Juni 2026"></div>
+      <div class="f"><label for="fDept">Departemen diaudit</label><input class="in" id="fDept" maxlength="100" placeholder="Operation"></div>
+      <div class="f full"><label for="fLead">Lead auditor</label><select class="in" id="fLead">${allAud.map(p => `<option value="${esc(p.email)}">${esc(p.nama)}</option>`).join('')}</select><small>Lead auditor bisa berganti sesuai jadwal. Lead dan anggota auditor adalah satu-satunya yang bisa mengisi dokumen.</small></div>
     </div>
+    <div class="f"><label>Anggota auditor</label><div class="isslist" id="fMem">${auditors.map(p => `<label class="chk"><input type="checkbox" data-mem="${esc(p.email)}"><span>${esc(p.nama)}<small>${esc(p.email)}</small></span></label>`).join('') || '<small>Belum ada auditor lain di sheet PENGGUNA.</small>'}</div>
+      <small>Lead auditor tidak perlu dicentang. Anggota yang dicentang ikut bisa mengisi dokumen ini.</small></div>
+    <div class="fgrid">
+      <div class="f"><label for="fKJ">Jabatan kepala departemen</label><select class="in" id="fKJ">${KEP_JAB.map(x => `<option>${esc(x)}</option>`).join('')}<option value="__other">Lainnya…</option></select>
+        <input class="in" id="fKJo" maxlength="100" placeholder="Tulis jabatan" hidden style="margin-top:8px"></div>
+      <div class="f"><label for="fKN">Nama kepala departemen</label><input class="in" id="fKN" maxlength="200" placeholder="Nama (boleh lebih dari satu)"></div>
+      <div class="f"><label for="fBH">Nama Branch Head</label><input class="in" id="fBH" list="bhList" maxlength="200" autocomplete="off"><datalist id="bhList"></datalist></div>
+      <div class="f"><label for="fBE">Email Branch Head</label><input class="in" type="email" id="fBE" maxlength="200" placeholder="nama@samudera.id"><small>Notifikasi dikirim ke email ini dan Branch Head wajib mengonfirmasi.</small></div>
+    </div>
+    <div class="f"><label>Index SOP yang diaudit</label><small id="sopFrom"></small><div class="isslist" id="sopList"></div>
+      <div class="row" style="justify-content:flex-start"><button class="btn sm" type="button" id="sopAdd">+ Tambah SOP atau service</button></div>
+      <div id="sopNew" hidden class="fgrid" style="margin-top:8px">
+        <div class="f"><label for="nsNo">No. dokumen SOP</label><input class="in" id="nsNo" maxlength="40"></div>
+        <div class="f"><label for="nsRev">Revisi</label><input class="in" id="nsRev" maxlength="10" placeholder="R.00"></div>
+        <div class="f full"><label for="nsJ">Judul SOP atau service</label><input class="in" id="nsJ" maxlength="200"></div>
+        <div class="f full"><label for="nsSh">Sheet audit</label><input class="in" id="nsSh" maxlength="60" placeholder="mis. DC, EXPORT, MULTIMODE"></div>
+        <div class="row full" style="justify-content:flex-start"><button class="btn pri sm" type="button" id="nsOk">Tambahkan</button></div></div>
+      <small>Centang SOP yang diaudit. Daftar mengikuti audit sebelumnya di cabang ini, tinggal pastikan sudah sesuai.</small></div>
+    <div class="f full"><span style="font-size:12.5px;font-weight:600">Ikut diaudit (belum pernah diaudit sebelumnya)</span>
+      <label class="chk"><input type="checkbox" id="fCy"><span>CY Handling<small id="cyNote"></small></span></label>
+      <label class="chk" id="fullRow"><input type="checkbox" id="fFull"><span>Penarikan full container (Trucking)<small>Langkah 9 sampai 18, draf Rev.02</small></span></label>
+      <small>${edit ? 'Pilihan ini tidak bisa diubah setelah dokumen dibuat.' : 'Tidak bisa diubah setelah dokumen dibuat.'}</small></div>
+    <div class="f"><label for="fNote">Catatan (opsional)</label><textarea class="in" id="fNote" rows="2" maxlength="1000"></textarea></div>
+    </fieldset>
     <div id="newErr"></div>
-    <div class="row"><button class="btn ghost" type="button" id="cancel">Batal</button><button class="btn pri go" type="submit" id="mk">Buat dokumen</button></div>
+    <div class="row"><button class="btn ghost" type="button" id="cancel">${canEdit ? 'Batal' : 'Tutup'}</button>${canEdit ? `<button class="btn pri go" type="submit" id="mk">${edit ? 'Simpan cover' : 'Buat dokumen dan kirim notifikasi'}</button>` : ''}</div>
   </form></div>`;
-  const sync = () => { const c = $('#fSite').value, s = site(c);
+  const setSite = (c, fresh) => { const s = site(c), ref = coverRef(c);
     $('#fullRow').hidden = !s.sheets.includes('TRUCKING'); if (!s.sheets.includes('TRUCKING')) $('#fFull').checked = false;
-    $('#fCy').checked = c === 'MDN';
-    $('#cyNote').textContent = c === 'MDN' ? '27 langkah, SOP Medan' : '15 langkah, draf SOP-OPS-CY-001'; };
-  $('#fSite').onchange = sync; sync();
+    $('#cyNote').textContent = c === 'MDN' ? '27 langkah, SOP Medan' : '15 langkah, draf SOP-OPS-CY-001';
+    $('#bhList').innerHTML = (S.staff || []).filter(p => p.peran === 'auditee').map(p => `<option value="${esc(p.nama)}">${esc(p.email)}</option>`).join('');
+    if (fresh){ $('#fPer').value = ref.periode || ''; $('#fDept').value = ref.dept || ''; setKJ(ref.kepJab); $('#fKN').value = ref.kepNama || '';
+      $('#fBH').value = ref.bhName || ''; $('#fBE').value = ref.bhEmail || ''; matchBH(); sop = ref.sop;
+      const cyRow = sop.find(x => /CY/i.test(x.sheet) && !x.extra); $('#fCy').checked = cyRow ? !!cyRow.ya : c === 'MDN';
+      $('#sopFrom').textContent = ref.from ? 'Mengikuti audit sebelumnya: ' + ref.from : ''; }
+    drawSop(); };
+  const setKJ = v => { v = String(v || ''); const known = KEP_JAB.includes(v); $('#fKJ').value = known || !v ? (v || KEP_JAB[0]) : '__other'; $('#fKJo').hidden = $('#fKJ').value !== '__other'; $('#fKJo').value = known ? '' : v; };
+  const getKJ = () => $('#fKJ').value === '__other' ? $('#fKJo').value.trim() : $('#fKJ').value;
+  const matchBH = () => { const p = (S.staff || []).find(x => x.nama.toLowerCase() === $('#fBH').value.trim().toLowerCase()); if (p && !$('#fBE').value) $('#fBE').value = p.email; };
+  const drawSop = () => { $('#sopList').innerHTML = sop.map(sopRow).join('') || '<small>Belum ada SOP.</small>';
+    document.querySelectorAll('[data-sop]').forEach(b => b.onchange = () => { const x = sop[+b.dataset.sop]; x.ya = b.checked; if (/CY/i.test(x.sheet) && !x.extra) $('#fCy').checked = b.checked; });
+    document.querySelectorAll('[data-sopdel]').forEach(b => b.onclick = e => { e.preventDefault(); sop.splice(+b.dataset.sopdel, 1); drawSop(); }); };
+  if (edit){
+    $('#fSite').value = doc.site; const [a, b] = String(doc.date).split('/'); $('#fDate').value = a; $('#fEnd').value = b ? (b.length === 2 ? a.slice(0, 8) + b : b) : a;
+    $('#fPer').value = doc.periode || ''; $('#fDept').value = doc.dept || ''; setKJ(doc.kepJab); $('#fKN').value = doc.kepNama || '';
+    $('#fBH').value = doc.bhName || ''; $('#fBE').value = doc.bhEmail || ''; $('#fNote').value = doc.note || '';
+    sop = JSON.parse(JSON.stringify(doc.sop || [])); $('#fCy').checked = !!doc.cy; $('#fFull').checked = !!doc.full; $('#fCy').disabled = true; $('#fFull').disabled = true;
+    document.querySelectorAll('[data-mem]').forEach(b => b.checked = (doc.members || []).some(m => m.email.toLowerCase() === b.dataset.mem.toLowerCase()));
+    setSite(doc.site, false); $('#sopFrom').textContent = '';
+  } else { $('#fDate').value = today; $('#fEnd').value = addDays(today, 1); sop = []; $('#fSite').onchange = () => setSite($('#fSite').value, true); setSite($('#fSite').value, true); }
+  $('#fKJ').onchange = () => { $('#fKJo').hidden = $('#fKJ').value !== '__other'; if (!$('#fKJo').hidden) $('#fKJo').focus(); };
+  const syncMem = () => { const l = $('#fLead').value.toLowerCase(); document.querySelectorAll('[data-mem]').forEach(b => { const me = b.dataset.mem.toLowerCase() === l; if (me) b.checked = false; b.disabled = me; }); };
+  $('#fLead').value = edit ? doc.lead : (allAud.find(p => p.email.toLowerCase() === meEm()) || allAud[0] || {}).email; $('#fLead').onchange = syncMem; syncMem();
+  $('#fDate').onchange = () => { if (!$('#fEnd').value || $('#fEnd').value < $('#fDate').value) $('#fEnd').value = $('#fDate').value; };
+  $('#fBH').onchange = () => { const p = (S.staff || []).find(x => x.nama.toLowerCase() === $('#fBH').value.trim().toLowerCase()); if (p) $('#fBE').value = p.email; };
+  $('#fCy').onchange = () => { sop.forEach(x => { if (/CY/i.test(x.sheet) && !x.extra) x.ya = $('#fCy').checked; }); drawSop(); };
+  $('#sopAdd').onclick = () => { $('#sopNew').hidden = !$('#sopNew').hidden; };
+  $('#nsOk').onclick = () => { const no = $('#nsNo').value.trim(), j = $('#nsJ').value.trim(); if (!no && !j) return;
+    sop.push({no, judul: j, sheet: $('#nsSh').value.trim(), rev: $('#nsRev').value.trim(), tgl: '', ya: true, extra: true}); ['nsNo', 'nsJ', 'nsSh', 'nsRev'].forEach(id => $('#' + id).value = ''); $('#sopNew').hidden = true; drawSop(); };
   const close = () => $('#layer').innerHTML = '';
   $('#cancel').onclick = close;
   $('#sheet').onclick = e => { if (e.target.id === 'sheet') close(); };
-  $('#newForm').onsubmit = async e => { e.preventDefault();
-    const btn = $('#mk'); btn.disabled = true; btn.textContent = 'Menyimpan…';
+  $('#newForm').onsubmit = async e => { e.preventDefault(); if (!canEdit) return;
+    const btn = $('#mk'), lab = btn.textContent; btn.disabled = true; btn.textContent = 'Memeriksa…';
+    const f = {site: $('#fSite').value, date: $('#fDate').value, end: $('#fEnd').value, periode: $('#fPer').value, dept: $('#fDept').value, note: $('#fNote').value, lead: $('#fLead').value,
+      kepJab: getKJ(), kepNama: $('#fKN').value, bhName: $('#fBH').value, bhEmail: $('#fBE').value, cy: $('#fCy').checked, full: $('#fFull').checked, cc: '',
+      members: [...document.querySelectorAll('[data-mem]:checked')].map(b => b.dataset.mem), sop};
+    const done = (r) => { close(); S.D = r; Q = {}; fatal = ''; if (!edit){ S.part = null; go('layanan'); } else go(S.view); toast(r.notice || (edit ? 'Cover tersimpan' : 'Dokumen ' + r.doc.no + ' dibuat')); };
     try {
-      const r = await API('apiCreateDoc', {site: $('#fSite').value, date: $('#fDate').value, partner: $('#fPartner').value.trim(), cy: $('#fCy').checked, full: $('#fFull').checked});
-      close(); S.D = r; Q = {}; fatal = ''; S.part = null; toast('Dokumen ' + r.doc.no + ' dibuat'); go('layanan');
-    } catch(err){ $('#newErr').innerHTML = `<div class="err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = 'Buat dokumen'; }
+      const newBh = !edit || String(f.bhEmail).trim().toLowerCase() !== String(doc.bhEmail || '').toLowerCase();
+      if (!newBh){ done(await API('apiUpdateCover', doc.id, f)); return; }
+      const pv = await API('apiPreviewNotif', f, edit ? doc.id : null);   // validasi dan pratinjau email dulu
+      btn.disabled = false; btn.textContent = lab;
+      notifPopup(pv, edit ? 'Simpan cover dan kirim notifikasi' : 'Kirim notifikasi dan buat dokumen', async cc => done(await API(edit ? 'apiUpdateCover' : 'apiCreateDoc', ...(edit ? [doc.id, Object.assign({}, f, {cc})] : [Object.assign({}, f, {cc})]))));
+    } catch(err){ $('#newErr').innerHTML = `<div class="err">${esc(err.message)}</div>`; btn.disabled = false; btn.textContent = lab; }
   };
 }
+/* pratinjau email notifikasi: tampil dulu di aplikasi, email baru dikirim setelah penerima dan CC dikonfirmasi */
+function notifPopup(pv, okLabel, onSend){
+  let box = $('#layer2'); if (!box){ box = document.createElement('div'); box.id = 'layer2'; document.body.appendChild(box); }
+  const staff = (S.staff || []).filter(p => p.email.toLowerCase() !== String(pv.to).toLowerCase());
+  box.innerHTML = `<div class="sheet" id="sheet2"><div class="card" role="dialog" aria-label="Pratinjau notifikasi email">
+    <h2>Pratinjau notifikasi email</h2>
+    <small style="color:var(--muted)">Email belum terkirim. Periksa isinya, tentukan CC, lalu kirim.</small>
+    <div class="f"><label>Kepada (Branch Head)</label><input class="in" readonly value="${esc(pv.to)}"></div>
+    <div class="f"><label for="ccIn">CC (pisahkan dengan koma)</label><input class="in" id="ccIn" value="${esc((pv.cc || []).join(', '))}" placeholder="nama@samudera.id, nama2@samudera.id" autocomplete="off">
+      ${staff.length ? `<div class="chips" id="ccChips" style="margin-top:8px;flex-wrap:wrap">${staff.map(p => `<button type="button" class="chip" data-cc="${esc(p.email)}" title="${esc(p.email)}">${esc(p.nama)}</button>`).join('')}</div>` : ''}</div>
+    <div class="f"><label>Subjek</label><input class="in" readonly value="${esc(pv.subject)}"></div>
+    <div class="f"><label>Isi email</label><iframe class="mailprev" sandbox="" title="Isi email"></iframe></div>
+    <div class="err" id="ccErr" hidden></div>
+    <div class="row"><button class="btn ghost" id="ccBack" type="button">Kembali ke form</button><button class="btn pri go" id="ccSend" type="button">${esc(okLabel)}</button></div></div></div>`;
+  box.querySelector('.mailprev').srcdoc = '<body style="font:14px/1.5 Arial,sans-serif;color:#222;margin:12px">' + pv.html + '<' + '/body>';
+  const close = () => box.innerHTML = '';
+  const cur = () => $('#ccIn').value.split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
+  const paint = () => document.querySelectorAll('[data-cc]').forEach(b => b.classList.toggle('on', cur().includes(b.dataset.cc.toLowerCase())));
+  document.querySelectorAll('[data-cc]').forEach(b => b.onclick = () => { const e = b.dataset.cc.toLowerCase(), l = cur(); $('#ccIn').value = (l.includes(e) ? l.filter(x => x !== e) : l.concat(e)).join(', '); paint(); });
+  $('#ccIn').oninput = paint; paint();
+  $('#ccBack').onclick = close; $('#sheet2').onclick = e => { if (e.target.id === 'sheet2') close(); };
+  $('#ccSend').onclick = async () => { const btn = $('#ccSend'), lab = btn.textContent; btn.disabled = true; btn.textContent = 'Mengirim…'; $('#ccErr').hidden = true;
+    try { await onSend(cur().join(', ')); close(); } catch(err){ $('#ccErr').textContent = err.message || String(err); $('#ccErr').hidden = false; btn.disabled = false; btn.textContent = lab; } };
+}
+async function confirmDoc(id){
+  try { const r = await API('apiConfirmDoc', id); toast('Terima kasih, notifikasi audit sudah Anda konfirmasi'); if (S.D && S.D.doc.id === id){ S.D = r; go(S.view); } else go('dokumen'); }
+  catch(e){ toast(e.message || String(e)); }
+}
+async function resendDoc(id){
+  try { const pv = await API('apiPreviewNotif', null, id);
+    notifPopup(pv, 'Kirim ulang notifikasi', async cc => { const r = await API('apiResendConfirm', id, cc); if (S.D && S.D.doc.id === id) S.D = r; toast(r.notice || 'Notifikasi dikirim'); go(S.view); }); }
+  catch(e){ toast(e.message || String(e)); }
+}
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-cover]'), k = e.target.closest('[data-confirm]'), r = e.target.closest('[data-resend]');
+  if (c){ e.preventDefault(); const d = (S.D && S.D.doc.id === c.dataset.cover) ? S.D.doc : S.docs.find(x => x.id === c.dataset.cover); if (d) openCover(d); }
+  else if (k){ e.preventDefault(); confirmDoc(k.dataset.confirm); }
+  else if (r){ e.preventDefault(); resendDoc(r.dataset.resend); }
+});
 
 /* ---------- bagian dalam dokumen ---------- */
+function bhStatus(d){
+  if (isHist(d) || !d.bhEmail) return '';
+  return d.conf ? `<span class="pill p-final">Dikonfirmasi ${fmtDate(new Date(d.conf).toString())}</span>` : '<span class="pill p-draft">Menunggu konfirmasi</span>';
+}
 function docHead(){
-  const d = S.D.doc, s = site(d.site);
+  const d = S.D.doc, s = site(d.site), hist = isHist(d);
+  const needConf = !hist && d.bhEmail && !d.conf;
   return `<div class="card pad dochead">
     <div class="kv"><small>No. formulir</small><b>${esc(d.no)}</b></div>
     <div class="kv"><small>Cabang</small><b>${esc(s.name)}</b></div>
-    <div class="kv"><small>Tanggal</small><b>${fmtDate(d.date)}</b></div>
+    <div class="kv"><small>Periode audit</small><b>${fmtDate(d.date)}</b></div>
     <div class="kv"><small>Status</small><b><span class="pill ${d.status === 'final' ? 'p-final">Final, terkunci' : 'p-draft">Draft'}</span></b></div>
     <div class="kv"><small>SOP acuan</small><b>${sopTxt(d)}</b></div>
     <div class="kv"><small>Lead auditor</small><b>${esc(d.leadName || '–')}</b></div>
+    ${d.members && d.members.length ? `<div class="kv"><small>Anggota auditor</small><b>${esc(d.members.map(m => m.nama).join(', '))}</b></div>` : ''}
+    ${d.bhName ? `<div class="kv"><small>Branch Head</small><b>${esc(d.bhName)}</b>${bhStatus(d)}</div>` : ''}
+    ${hist ? '' : `<div class="kv full dhact">
+      <button class="btn sm" type="button" data-cover="${esc(d.id)}">Cover</button>
+      ${needConf && isBH(d) ? `<button class="btn pri sm" type="button" data-confirm="${esc(d.id)}">Konfirmasi sebagai Branch Head</button>` : ''}
+      ${needConf && (isLead(d) || (S.user && S.user.peran === 'admin')) && d.status !== 'final' ? `<button class="btn sm" type="button" data-resend="${esc(d.id)}">Kirim ulang notifikasi</button>` : ''}</div>`}
     </div>`;
 }
+const prevPic = (d, key) => { const h = S.docs.filter(x => x.site === d.site && x.id !== d.id && x.picSvc && x.picSvc[key]).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]; return h ? {name: h.picSvc[key], no: h.no, date: h.date} : null; };
 function vParts(){
   const d = S.D.doc, s = site(d.site);
   const cards = parts(d).map(p => { const t = stats(p), pr = t.total ? Math.round(t.done/t.total*100) : 0;
     const never = sheetOf(d.site, p.sheet).items.every(i => (prevOf(i,p).g || 'P') === 'P');
     return `<button class="part" data-part="${p.key}" type="button">
       <span class="ptile tn-${TINT[p.sheet] || 'lav'}">${ICON[p.sheet] || ICON.EXPORT}</span>
-      <span class="pmain"><b class="ptitle">${esc(p.label)}</b><span class="psub">${t.done + '/' + t.total + ' langkah · Comply ' + pctTxt(t.pct)}</span></span>
+      <span class="pmain"><b class="ptitle">${esc(p.label)}</b><span class="psub">${t.done + '/' + t.total + ' langkah · Comply ' + pctTxt(t.pct)}</span>${(d.picSvc || {})[p.key] ? `<span class="psub">PIC auditee: ${esc(d.picSvc[p.key])}</span>` : ''}</span>
       ${CHEV}
       ${never ? '<span class="pill p-opt pn">Belum pernah diaudit</span>' : ''}
       <span class="bar">${barI(pr)}</span>
@@ -286,6 +420,20 @@ function vParts(){
 
 /* ---------- isi audit ---------- */
 let filt = 'all', SQ = '';
+function picCard(d, p, lock){
+  if (isHist(d)) return '';
+  const cur = (d.picSvc || {})[p.key] || '', pv = prevPic(d, p.key);
+  const names = [...new Set([pv && pv.name].concat((S.staff || []).filter(x => x.peran === 'auditee').map(x => x.nama)).filter(Boolean))];
+  return `<div class="card pad picsvc"><label for="svcPic">PIC auditee yang diaudit di service ini</label>
+    <input class="in" id="svcPic" list="svcPicL" value="${esc(cur)}" maxlength="200" placeholder="Nama PIC auditee" autocomplete="off" ${lock ? 'disabled' : ''}>
+    <datalist id="svcPicL">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    ${pv ? `<small>Audit sebelumnya (${esc(pv.no)}, ${fmtDate(pv.date)}): <b>${esc(pv.name)}</b>${!cur && !lock ? ' <button class="btn sm" id="svcUse" type="button">Pakai nama ini</button>' : ''}</small>` : '<small>Belum ada riwayat PIC untuk service ini.</small>'}</div>`;
+}
+async function savePic(p, v){
+  const d = S.D.doc;
+  try { const r = await API('apiSetPic', d.id, p.key, v); d.picSvc = r.picSvc; const sd = (S.docs || []).find(z => z.id === d.id); if (sd) sd.picSvc = r.picSvc; toast(v ? 'PIC auditee tersimpan' : 'PIC auditee dikosongkan'); }
+  catch(e){ toast(e.message || String(e)); }
+}
 function vFill(){
   const d = S.D.doc, p = curPart(), {secs, items} = partItems(d, p), lock = isLocked();
   if (!secs.find(x => x.id === S.sec)) S.sec = secs[0].id;
@@ -308,7 +456,8 @@ function vFill(){
       <div class="bar"><i id="subbar" style="width:${pr}%;background:${barCol(pr)}"></i></div>
       <div class="chips" role="tablist" aria-label="Tahap">${chips}</div>
     </div></div>
-    ${S.D.doc.status === 'final' ? '<div class="locked">Dokumen terkunci.</div>' : (!canWrite() ? '<div class="err">Akun Anda belum terdaftar sebagai auditor, jadi hanya bisa melihat.</div>' : '')}
+    ${S.D.doc.status === 'final' ? '<div class="locked">Dokumen terkunci.</div>' : (!isMem(S.D.doc) ? `<div class="err">${canWrite() ? NOT_MEM : 'Akun Anda belum terdaftar sebagai auditor, jadi hanya bisa melihat.'}</div>` : '')}
+ ${picCard(d, p, lock)}
     <div class="searchbar">${SEARCH_ICO}<input id="sq" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Cari langkah, no, atau rujukan SOP" aria-label="Cari langkah SOP" value="${esc(SQ)}"><button class="sclear" id="sqx" type="button" aria-label="Hapus pencarian" ${SQ ? '' : 'hidden'}>×</button></div>
     ${sq ? `<div class="sechead"><b>Hasil pencarian</b><small>${list.length} langkah di semua tahap${filt !== 'all' ? ' · saringan aktif' : ''}</small></div>` : `<div class="sechead"><b>${esc(sec.name)}</b><small>${esc(sec.sop)}${sec.opt ? ' · belum pernah diaudit' : ''}</small></div>`}
     <div class="seg2" role="group" aria-label="Saring langkah">
@@ -318,6 +467,8 @@ function vFill(){
          : `<button class="btn pri block" type="button" data-go="layanan">Kembali ke daftar layanan</button>`}`;
   if (Object.keys(Q).length) setSaved('pending'); else if (S.D.doc.upd) setSaved('ok');
   document.querySelectorAll('[data-sec]').forEach(b => b.onclick = () => { S.sec = b.dataset.sec; vFill(); window.scrollTo(0,0); });
+  const sp = $('#svcPic'); if (sp) sp.onchange = () => savePic(p, sp.value.trim());
+  const su = $('#svcUse'); if (su) su.onclick = () => { const pv = prevPic(d, p.key); sp.value = pv.name; savePic(p, pv.name); su.remove(); };
   document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filt = b.dataset.f; vFill(); });
   const nb = $('#nextSec'); if (nb) nb.onclick = () => { S.sec = nb.dataset.to; vFill(); window.scrollTo(0,0); };
   const sqi = $('#sq');
@@ -402,35 +553,75 @@ function addPhoto(p, n, file){
   img.src = url;
 }
 
+/* ---------- status & kategori (sama dengan sheet SUMMARY dan CATEGORY SUMMARY) ---------- */
+const NCSTAT = n => n === 0 ? ['Fully Compliant', 'p-C'] : n <= 3 ? ['Minor Issues', 'p-P'] : n <= 10 ? ['Significant Issues', 'p-NC'] : ['Critical', 'p-crit'];
+const TOTSTAT = p => p == null ? ['–', 'p-NA'] : p >= 1 ? ['Excellent', 'p-C'] : p >= .95 ? ['Exceed Goals', 'p-C'] : p >= .89 ? ['Meet Goals', 'p-C'] : p >= .5 ? ['Immediate Improvement Required', 'p-P'] : ['Unacceptable', 'p-crit'];
+const pillS = st => `<span class="pill ${st[1]}">${st[0]}</span>`;
+const CATS = [['SYS', 'SYS', 'System & Data'], ['DOC', 'DOC', 'Document & Record'], ['OPS', 'OPS', 'Operational Flow'], ['COMP', 'COM', 'Compliance & Control']];
+const avg = a => { const v = a.filter(x => x != null); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
+function weakest(pc){ const v = pc.map((p, i) => [p, i]).filter(x => x[0] != null); if (v.length < 2) return '—'; return CATS[v.reduce((m, x) => x[0] < m[0] ? x : m)[1]][1]; }
+function catData(d){ // {rows:[{name,total,tt:[4],pc:[4]}], total:{...}}; arsip memakai tabel resmi, dokumen baru dihitung dari jawaban
+  const o = offOf(d);
+  let rows;
+  if (o && o.cats) rows = o.cats.rows.map(r => ({name: r[0], total: r[1], tt: r[2], pc: r[3]}));
+  else rows = parts(d).map(p => { const its = partItems(d, p).items, tt = [0, 0, 0, 0], c = [0, 0, 0, 0], n = [0, 0, 0, 0];
+    its.forEach(i => { const k = Math.max(0, CATS.findIndex(x => x[0] === i.k)), a = ansOf(p, i.n); tt[k]++; if (a.g === 'C') c[k]++; if (a.g === 'NC') n[k]++; });
+    return {name: p.label, total: its.length, tt, pc: c.map((x, k) => (x + n[k]) ? x / (x + n[k]) * 100 : null)}; });
+  const total = o && o.cats ? {total: o.cats.total[0], tt: o.cats.total[1], pc: o.cats.total[2]}
+    : {total: rows.reduce((a, r) => a + r.total, 0), tt: [0, 1, 2, 3].map(k => rows.reduce((a, r) => a + r.tt[k], 0)), pc: [0, 1, 2, 3].map(k => avg(rows.map(r => r.pc[k])))}; // total per kategori = rata-rata % antar departemen, seperti di sheet
+  return {rows, total};
+}
+const pc1 = v => v == null ? '–' : v.toFixed(1).replace('.', ',') + '%';
+function catCard(d){
+  const c = catData(d); if (!c.rows.length) return '';
+  const cell = (pc, tt, k) => `<td class="r">${tt[k] ? `<b>${pc1(pc[k])}</b><small>${tt[k]} item</small>` : '–'}</td>`;
+  const row = (r, tot) => `<tr${tot ? ' class="tot"' : ''}><td class="l">${esc(tot ? 'TOTAL' : r.name)}</td><td class="r">${r.total}</td>${CATS.map((_, k) => cell(r.pc, r.tt, k)).join('')}<td>${esc(weakest(r.pc))}</td></tr>`;
+  return `<div class="card tbl"><div class="thead" style="padding:14px 16px 4px">Ringkasan per kategori</div>
+    <table><thead><tr><th>Department</th><th class="r">Total Item</th>${CATS.map(x => `<th class="r">${x[1]}<br>% Comply</th>`).join('')}<th>Terlemah</th></tr></thead>
+    <tbody>${c.rows.map(r => row(r)).join('')}${row(c.total, true)}</tbody></table>
+    <div class="sb" style="padding:8px 16px 14px;color:var(--muted);font-size:12px">${CATS.map(x => `<b>${x[1]}</b> ${x[2]}`).join(' · ')}. Total tiap kategori adalah rata-rata % antar departemen (cara hitung sheet CATEGORY SUMMARY).</div></div>`;
+}
 /* ---------- ringkasan ---------- */
+function sumData(d){
+  const final = d.status === 'final', off = offOf(d);
+  const srows = off && off.depts ? off.depts.map(x => ({label: x[0], total: x[1], C: x[2], NC: x[3], NA: x[4], pct: x[5] != null ? x[5] / 100 : (x[2] + x[3]) ? x[2] / (x[2] + x[3]) : null, st: NCSTAT(x[3])}))
+    : parts(d).map(p => { const t = stats(p); return Object.assign({label: p.label}, t, {st: final || t.done === t.total ? NCSTAT(t.NC) : t.done ? ['Berjalan', 'p-draft'] : ['Belum mulai', 'p-opt']}); });
+  const gt = off ? {total: off.total, C: off.C, NC: off.NC, NA: off.NA, pct: off.pct != null ? off.pct / 100 : null} : srows.reduce((a, r) => { ['total', 'C', 'NC', 'NA'].forEach(k => a[k] += r[k]); return a; }, {total: 0, C: 0, NC: 0, NA: 0});
+  if (gt.pct === undefined) gt.pct = (gt.C + gt.NC) ? gt.C / (gt.C + gt.NC) : null;
+  return {srows, gt, off, final};
+}
 function vSum(){
   const d = S.D.doc, s = site(d.site), T = docStats(), final = d.status === 'final';
-  const rows = parts(d).map(p => { const t = stats(p);
-    const st = final || t.done === t.total ? '<span class="pill p-final">Selesai</span>' : t.done ? '<span class="pill p-draft">Berjalan</span>' : '<span class="pill p-opt">Belum mulai</span>';
-    return `<tr><td class="l">${esc(p.label)}</td><td class="r">${t.total}</td><td class="r">${t.C}</td><td class="r">${t.NC}</td><td class="r">${t.NA}</td><td class="r"><b>${pctTxt(t.pct)}</b></td><td>${st}</td></tr>`; }).join('');
+  const off = offOf(d);
+  const {srows, gt} = sumData(d);
+  const rows = srows.map(r => `<tr><td class="l">${esc(r.label)}</td><td class="r">${r.total}</td><td class="r">${r.C}</td><td class="r">${r.NC}</td><td class="r">${r.NA}</td><td class="r"><b>${pctTxt(r.pct)}</b></td><td>${pillS(r.st)}</td></tr>`).join('')
+    + `<tr class="tot"><td class="l">TOTAL KESELURUHAN</td><td class="r">${gt.total}</td><td class="r">${gt.C}</td><td class="r">${gt.NC}</td><td class="r">${gt.NA}</td><td class="r"><b>${pctTxt(gt.pct)}</b></td><td>${pillS(final || off || docStats().done === docStats().total ? TOTSTAT(gt.pct) : ['Berjalan', 'p-draft'])}</td></tr>`;
   const ncs = [];
   parts(d).forEach(p => partItems(d, p).items.forEach(i => { const a = ansOf(p, i.n);
     if (a.g === 'NC') ncs.push(`<div><b>${esc(p.label)} · ${i.n}. ${esc(i.c)}</b>
       ${a.a ? `<small>Pelaksana: ${esc(a.a)}</small>` : ''}
       <span>${a.f ? esc(a.f) : '<span class="need-msg">Temuan belum diisi</span>'}</span></div>`); }));
+  const K = off ? {pct: gt.pct, done: gt.total, total: gt.total, NC: gt.NC, NA: gt.NA} : T; // arsip: angka resmi dari sheet SUMMARY
   const blockers = [];
+  if (d.bhEmail && !d.conf) blockers.push(`Branch Head (${d.bhName}) belum mengonfirmasi notifikasi audit`);
   if (T.need) blockers.push(`${T.need} langkah NC belum ada temuan`);
   if (T.done < T.total) blockers.push(`${T.total - T.done} langkah belum diisi`);
   $('#view').innerHTML = `
     <div class="crumb"><a href="#" data-go="dokumen">Dokumen audit</a><span>/</span><a href="#" data-go="layanan">${esc(d.no)}</a><span>/</span><span>Ringkasan</span></div>
-    <div class="ph"><div><h1>Ringkasan ${esc(s.name)}</h1><p>% Compliance = Comply ÷ (Comply + Non Comply). N/A tidak dihitung.</p></div></div>
+    <div class="ph"><div><h1>Ringkasan ${esc(s.name)}</h1><p>% Compliance = Comply ÷ (Comply + Non Comply). N/A tidak dihitung.</p></div>${isHist(d) ? '' : '<button class="btn go" type="button" data-go="ba">Berita Acara</button>'}</div>
     ${docHead()}
     <div class="kpis">
-      <div class="card"><small>% Compliance</small><div class="big">${pctTxt(T.pct)}</div></div>
-      <div class="card"><small>Langkah diisi</small><div class="big">${T.done}<span style="font-size:15px;color:var(--muted)">/${T.total}</span></div></div>
-      <div class="card"><small>Non Comply</small><div class="big" style="color:var(--nc)">${T.NC}</div></div>
-      <div class="card"><small>N/A</small><div class="big">${T.NA}</div></div></div>
+      <div class="card"><small>% Compliance</small><div class="big">${pctTxt(K.pct)}</div></div>
+      <div class="card"><small>Langkah diisi</small><div class="big">${K.done}<span style="font-size:15px;color:var(--muted)">/${K.total}</span></div></div>
+      <div class="card"><small>Non Comply</small><div class="big" style="color:var(--nc)">${K.NC}</div></div>
+      <div class="card"><small>N/A</small><div class="big">${K.NA}</div></div></div>
     <div class="card tbl"><table><thead><tr><th>Services</th><th class="r">Total Item</th><th class="r">Comply</th><th class="r">Non Comply</th><th class="r">N/A</th><th class="r">% Compliance</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${catCard(d)}
     <div class="card"><div class="thead">Non Comply (${ncs.length})</div><div class="nclist">${ncs.join('') || '<div><small>Belum ada NC.</small></div>'}</div></div>
     <div id="lockBox">${final ? `<div class="locked">Dikunci ${fmtDate(new Date(d.locked).toString())} pukul ${timeTxt(d.locked)} oleh ${esc(d.lockedBy)}.</div>`
-      : !canWrite() ? '' : `${blockers.length ? `<div class="alert">Belum bisa dikunci: ${blockers.join('; ')}.</div>` : ''}
+      : !isMem(d) ? '' : `${blockers.length ? `<div class="alert">Belum bisa dikunci: ${blockers.join('; ')}.</div>` : ''}
          <div class="row" style="margin-top:12px"><button class="btn pri" id="lockBtn" type="button" ${blockers.length ? 'disabled' : ''}>Kunci dokumen</button></div>`}</div>
-    ${canWrite() ? `<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><b>Ekspor hasil</b>
+    ${isMem(d) ? `<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><b>Ekspor hasil</b>
       <span style="color:var(--muted)">File JSON di Drive, untuk arsip dan Gap Analysis.</span>
       <div id="expOut"></div><div class="row" style="justify-content:flex-start"><button class="btn" id="expBtn" type="button">Simpan JSON ke Drive</button></div></div>` : ''}`;
   const lb = $('#lockBtn');
@@ -447,6 +638,87 @@ function vSum(){
       $('#expOut').innerHTML = `<a class="lnk" href="${esc(r.url)}" target="_blank" rel="noopener">Buka ${esc(r.name)} di Drive</a>`; }
     catch(e){ $('#expOut').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
     eb.disabled = false; eb.textContent = 'Simpan JSON ke Drive'; };
+}
+
+
+/* ---------- berita acara ---------- */
+const MONL = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const longD = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? `${+m[3]} ${MONL[+m[2] - 1]} ${m[1]}` : ''; };
+const longRange = v => { const p = String(v || '').split('/'), s = p[0], e = p[1] && /^\d{4}/.test(p[1]) ? p[1] : '';
+  if (!e || e === s) return longD(s);
+  const A = /^(\d{4})-(\d{2})-(\d{2})/.exec(s), B = /^(\d{4})-(\d{2})-(\d{2})/.exec(e);
+  if (A[1] === B[1] && A[2] === B[2]) return `${+A[3]}-${+B[3]} ${MONL[+A[2] - 1]} ${A[1]}`;
+  return `${longD(s)} - ${longD(e)}`; };
+const BA_RM = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+function baSops(d){ const l = (d.sop && d.sop.length) ? d.sop : ((site(d.site) || {}).cover || {}).sop || []; return l; }
+function baNcList(d){ const out = []; parts(d).forEach(p => partItems(d, p).items.forEach(i => { const a = ansOf(p, i.n); if (a.g === 'NC') out.push(`${p.label} no. ${i.n}: ${String(a.f || i.c).trim()}`); })); return out; }
+function baHtml(d, f){
+  const {srows, gt} = sumData(d), s = site(d.site), sops = baSops(d), last = String(d.date).split('/').pop().slice(0, 10);
+  const tgl = longD(f.tgl || last), team = (d.members || []).map(m => m.nama).join(', ') || '-';
+  const nNc = gt.NC, pct = gt.pct == null ? '-' : (gt.pct * 100).toFixed(1).replace('.', ',') + '%';
+  const idr = (k, v) => `<tr><td class="k">${k}</td><td class="c">:</td><td>${v}</td></tr>`;
+  const sopRows = sops.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.no)}</td><td class="l">${esc(x.judul)}</td><td>${esc(x.sheet || '')}</td><td>${esc(x.rev || '')}</td><td>${x.ya ? '✓ Ya' : '✗ Tidak'}</td></tr>`).join('');
+  const sumRows = srows.map(r => `<tr><td class="l">${esc(r.label)}</td><td>${r.total}</td><td>${r.C}</td><td>${r.NC}</td><td>${r.NA}</td><td>${pctTxt(r.pct)}</td></tr>`).join('');
+  const temuan = String(f.temuan || '').trim();
+  return `<article class="badoc" id="badoc">
+    <h2 class="batitle">BERITA ACARA AUDIT SOP OPERASIONAL</h2><div class="basub">PT Masaji Kargosentra Tama</div>
+    <h3>I. IDENTITAS AUDIT</h3>
+    <table class="idt">${idr('Nomor BA', esc(f.no || '(belum diisi)'))}${idr('Tgl Pelaksanaan', esc(longRange(d.date)))}${idr('Cabang Diaudit', esc(s.name))}${idr('Lokasi', esc(s.name))}${idr('Lead Auditor', esc(d.leadName))}${idr('Tim Auditor', esc(team))}</table>
+    <h3>II. PERNYATAAN PEMBUKAAN</h3>
+    <p>Pada tanggal ${esc(longD(last))} telah dilaksanakan Audit SOP dalam rangka program Warehouse &amp; Multimode SOP Audit PT Masaji Kargosentra Tama secara on-site di Cabang ${esc(s.name)}. Proses audit meliputi observasi lapangan (genba), pemeriksaan dokumen operasional, observasi penggunaan sistem WIMS/WMS, dan wawancara dengan PIC auditee di masing-masing area.</p>
+    <h3>III. RUANG LINGKUP AUDIT</h3>
+    <p>Audit ini mencakup verifikasi kepatuhan terhadap SOP yang berlaku di cabang, meliputi:</p>
+    <table class="gt"><thead><tr><th>No.</th><th>No. Dokumen</th><th>Judul SOP</th><th>Sheet Audit</th><th>Revisi</th><th>Diaudit?</th></tr></thead><tbody>${sopRows || '<tr><td colspan="6">Daftar SOP belum ada.</td></tr>'}</tbody></table>
+    <h3>IV. RINGKASAN HASIL AUDIT</h3>
+    <table class="gt"><thead><tr><th>Departemen</th><th>Total Item</th><th>Comply</th><th>NC</th><th>N/A</th><th>% Compliance</th></tr></thead><tbody>${sumRows}<tr class="tot"><td class="l">TOTAL KESELURUHAN</td><td>${gt.total}</td><td>${gt.C}</td><td>${gt.NC}</td><td>${gt.NA}</td><td>${pct}</td></tr></tbody></table>
+    <p><b>Kesimpulan Umum:</b> Secara keseluruhan, Cabang ${esc(s.name)} menunjukkan tingkat kepatuhan sebesar ${pct} terhadap SOP yang diaudit. Terdapat ${nNc} temuan Non-Comply yang memerlukan tindakan korektif.</p>
+    <h3>V. TEMUAN UTAMA</h3>
+    <p>Temuan signifikan yang memerlukan perhatian khusus. Detail selengkapnya terdapat pada Form Audit ${esc(d.no)}.</p>
+    ${temuan ? `<ol class="tm">${temuan.split('\n').map(x => x.replace(/^\s*(?:\d+[.)]|[-•*])\s*/, '').trim()).filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : '<p class="muted">(belum diisi)</p>'}
+    <h3>VI. TINDAK LANJUT (CAPA)</h3>
+    <p>Seluruh temuan Non-Comply wajib ditindaklanjuti melalui Corrective Action &amp; Preventive Action (CAPA) yang terdokumentasi pada menu CAPA di aplikasi Audit SOP (${esc(d.no)}).</p>
+    <p>Hasil CAPA akan diverifikasi oleh Lead Auditor dan dilaporkan kepada Head Office.</p>
+    <h3>VII. PENANDATANGANAN</h3>
+    <p>Berita Acara ini dibuat dan ditandatangani sebagai bukti bahwa proses Audit SOP ${esc(String(last).slice(0, 4))} telah dilaksanakan sesuai ketentuan yang berlaku.</p>
+    <table class="sig"><tr><th>Lead Auditor</th><th>Branch Head<br>Cabang ${esc(s.name)}</th><th>PIC Auditee<br>Departemen Operation</th><th>PIC Auditee<br>Departemen HSE</th></tr>
+      <tr class="sp"><td></td><td></td><td></td><td></td></tr>
+      <tr><td><b>${esc(d.leadName)}</b></td><td><b>${esc(d.bhName || '-')}</b></td><td><b>${esc(f.picOps || '-')}</b></td><td><b>${esc(f.picHse || '-')}</b></td></tr>
+      <tr><td>${esc(tgl)}</td><td>${esc(tgl)}</td><td>${esc(tgl)}</td><td>${esc(tgl)}</td></tr></table></article>`;
+}
+async function vBA(){
+  const d = S.D.doc, s = site(d.site), can = isMem(d) && !isHist(d);
+  const f = Object.assign({no: '', temuan: '', picOps: '', picHse: '', tgl: ''}, d.ba || {});
+  if (!f.picOps){ const k = Object.keys(d.picSvc || {}); /* saran: PIC pertama yang pernah diisi */ f.picOps = ''; }
+  const names = [...new Set((S.staff || []).filter(x => x.peran === 'auditee').map(x => x.nama).concat(Object.values(d.picSvc || {})))];
+  const nc = baNcList(d), last = String(d.date).split('/').pop().slice(0, 10);
+  const mon = +String(last).slice(5, 7), hint = `…/BA/OPS/${esc(d.site)}/${BA_RM[mon] || ''}/${String(last).slice(0, 4)}`;
+  $('#view').innerHTML = `
+    <div class="crumb noprint"><a href="#" data-go="dokumen">Dokumen audit</a><span>/</span><a href="#" data-go="layanan">${esc(d.no)}</a><span>/</span><span>Berita Acara</span></div>
+    <div class="ph noprint"><div><h1>Berita Acara ${esc(s.name)}</h1><p>Terisi otomatis dari cover, ringkasan, dan CAPA. Lengkapi isian di bawah, lalu cetak atau simpan sebagai PDF.</p></div>
+      <button class="btn go" type="button" id="baPrint">Cetak / simpan PDF</button></div>
+    ${d.status !== 'final' ? '<div class="alert noprint">Dokumen belum dikunci, angka masih bisa berubah. Cetak setelah dokumen dikunci.</div>' : ''}
+    ${can ? `<form class="card pad baform noprint" id="baForm" novalidate>
+      <div class="f"><label for="baNo">Nomor BA</label><input class="in" id="baNo" maxlength="60" value="${esc(f.no)}" placeholder="435/BA/OPS/${esc(d.site)}/${BA_RM[mon] || 'VII'}/${String(last).slice(0, 4)}"></div>
+      <div class="f"><label for="baTgl">Tanggal penandatanganan</label><input class="in" id="baTgl" type="date" value="${esc(f.tgl || last)}"></div>
+      <div class="f full"><label for="baTm">Temuan utama</label><textarea class="in" id="baTm" rows="6" maxlength="4000" placeholder="Satu temuan per baris">${esc(f.temuan)}</textarea>
+        <small>${nc.length ? `Ada ${nc.length} NC di dokumen ini. <button class="btn sm" type="button" id="baFill">Isi dari daftar NC</button> lalu ringkas yang signifikan saja.` : 'Belum ada NC di dokumen ini.'}</small></div>
+      <div class="f"><label for="baOps">PIC Auditee Departemen Operation</label><input class="in" id="baOps" list="baNames" maxlength="120" value="${esc(f.picOps)}" autocomplete="off"></div>
+      <div class="f"><label for="baHse">PIC Auditee Departemen HSE</label><input class="in" id="baHse" list="baNames" maxlength="120" value="${esc(f.picHse)}" autocomplete="off"></div>
+      <datalist id="baNames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+      <div id="baErr" class="full"></div><div class="row full"><button class="btn pri" type="submit" id="baSave">Simpan isian</button></div></form>` : `<div class="alert noprint">${isHist(d) ? 'Arsip tidak punya Berita Acara di aplikasi.' : NOT_MEM}</div>`}
+    <div class="bawrap"><div id="baOut"></div></div>`;
+  const draw = () => { const g = id => { const e = $(id); return e ? e.value : null; };
+    $('#baOut').innerHTML = baHtml(d, can ? {no: g('#baNo'), tgl: g('#baTgl'), temuan: g('#baTm'), picOps: g('#baOps'), picHse: g('#baHse')} : f); };
+  draw();
+  $('#baPrint').onclick = () => { const old = document.title; document.title = 'Berita Acara ' + (($('#baNo') && $('#baNo').value) || d.no).replace(/[\/\\]/g, '-'); window.print(); setTimeout(() => document.title = old, 800); };
+  if (!can) return;
+  $('#baForm').oninput = draw;
+  const bf = $('#baFill'); if (bf) bf.onclick = () => { $('#baTm').value = nc.map((x, i) => (i + 1) + '. ' + x).join('\n'); draw(); };
+  $('#baForm').onsubmit = async e => { e.preventDefault(); const b = $('#baSave'); b.disabled = true; b.textContent = 'Menyimpan…';
+    try { const r = await API('apiSaveBA', d.id, {no: $('#baNo').value, tgl: $('#baTgl').value, temuan: $('#baTm').value, picOps: $('#baOps').value, picHse: $('#baHse').value});
+      d.ba = r.ba; const sd = (S.docs || []).find(z => z.id === d.id); if (sd) sd.ba = r.ba; $('#baErr').innerHTML = ''; toast('Isian Berita Acara tersimpan'); }
+    catch(err){ $('#baErr').innerHTML = `<div class="err">${esc(err.message)}</div>`; }
+    b.disabled = false; b.textContent = 'Simpan isian'; };
 }
 
 /* ---------- bantuan ---------- */
@@ -466,7 +738,7 @@ const deltaTxt = (cur, old) => { if (cur == null || old == null) return '';
 async function vDash(){
   loading('Memuat dashboard\u2026');
   try { await drain(); } catch(e){}
-  try { const r = await API('apiBootstrap'); S.user = r.user; S.docs = r.docs; S.nextNo = r.nextNo; showUser(); setBadges(); }
+  try { const r = await API('apiBootstrap'); S.user = r.user; S.docs = r.docs; S.staff = r.staff || []; S.nextNo = r.nextNo; showUser(); setBadges(); }
   catch(e){ return failView(e, vDash); }
   if (S.view !== 'dashboard') return;
   if (DB.per === 'now' && !S.docs.some(d => !isHist(d))) DB.per = 'old'; // belum ada audit baru: tampilkan arsip
@@ -541,7 +813,7 @@ async function vCapa(){
   loading('Memuat CAPA…');
   try { await drain(); } catch(e){}
   let ov, mine = [];
-  try { const r = await API('apiBootstrap'); S.user = r.user; S.docs = r.docs; S.nextNo = r.nextNo; showUser(); setBadges(); ov = await API('apiCapaOverview'); mine = await API('apiCapaMine'); capaBadge(mine.length); }
+  try { const r = await API('apiBootstrap'); S.user = r.user; S.docs = r.docs; S.staff = r.staff || []; S.nextNo = r.nextNo; showUser(); setBadges(); ov = await API('apiCapaOverview'); mine = await API('apiCapaMine'); capaBadge(mine.length); }
   catch(e){ return failView(e, vCapa); }
   if (S.view !== 'capa') return;
   const mineDocs = new Set(mine.map(t => t.doc));
@@ -588,7 +860,7 @@ function drawCapaDoc(){
   const avg = CP.items.length ? sum / CP.items.length : null, off = (s || {}).official, ac = off && off.capa;
   const histChips = [ac ? `<span class="pill p-final">Arsip Jul–Sep 2026: ${pct1(ac.pct)} (${ac.closed}/${ac.total} Closed)</span>` : '']
     .concat(CP.others.map(o => `<span class="pill p-draft">${esc(o.no)} · ${fmtDate(o.date)}: ${pct1(o.pct)}</span>`)).join('');
-  const issRow = x => `<label class="iss"><input type="checkbox" data-k="${esc(x.k)}" ${CP.sel.has(x.k) ? 'checked' : ''} ${isAud() ? '' : 'disabled'}>
+  const issRow = x => `<label class="iss"><input type="checkbox" data-k="${esc(x.k)}" ${CP.sel.has(x.k) ? 'checked' : ''} ${isMem(CP.D) ? '' : 'disabled'}>
       <span><b>${esc(x.p.label)} · #${x.i.n}</b><br>${esc(x.i.c)}${x.f ? `<br><q>${esc(x.f)}</q>` : ''}</span></label>`;
   const card = c => `<button class="card capa" data-cp="${esc(c.id)}" type="button">
       <span class="top2"><b>#${c.no}</b><span class="pill ${prPill(c.prio)}">${esc(c.prio)}</span><span class="pill ${stPill(c.status)}">${esc(c.status)}</span><span class="pct" style="font-size:20px">${c.pct}%</span></span>
@@ -605,10 +877,10 @@ function drawCapaDoc(){
       <div class="card"><small>Closed</small><div class="big">${n.closed}</div></div>
     </div>
     <div class="card pad"><small style="color:var(--muted)">Riwayat CAPA cabang ini (hanya persentase)</small><div class="cnt" style="margin-top:8px">${histChips || '<span class="sb" style="color:var(--muted)">Belum ada riwayat.</span>'}</div></div>
-    ${isAud() ? '' : '<div class="err">Rekomendasi disusun oleh auditor. Akun Anda dapat mengisi tindak lanjut bila terdaftar sebagai auditee cabang ini.</div>'}
+    ${isMem(CP.D) ? '' : '<div class="err">Rekomendasi disusun oleh auditor. Akun Anda dapat mengisi tindak lanjut bila terdaftar sebagai auditee cabang ini.</div>'}
     <section class="sec"><div class="thead">Issue NC belum punya rekomendasi <span class="cnt">${free.length}</span></div>
       ${free.length ? `<div class="card pad isslist">${free.map(issRow).join('')}</div>` : `<div class="empty">${all.length ? 'Semua issue NC sudah masuk rekomendasi.' : 'Dokumen ini tidak punya temuan NC.'}</div>`}
-      ${isAud() && free.length ? `<div class="row" style="justify-content:flex-start"><button class="btn pri" id="cpNew" type="button" ${CP.sel.size ? '' : 'disabled'}>Buat 1 rekomendasi dari ${CP.sel.size} issue terpilih</button>
+      ${isMem(CP.D) && free.length ? `<div class="row" style="justify-content:flex-start"><button class="btn pri" id="cpNew" type="button" ${CP.sel.size ? '' : 'disabled'}>Buat 1 rekomendasi dari ${CP.sel.size} issue terpilih</button>
         <button class="btn ghost" id="cpAll" type="button">${CP.sel.size === free.length ? 'Batal pilih semua' : 'Pilih semua'}</button></div>` : ''}</section>
     <section class="sec"><div class="thead">Rekomendasi <span class="cnt">${CP.items.length}</span></div>
       <div class="bcards">${CP.items.map(card).join('') || '<div class="empty">Belum ada rekomendasi.</div>'}</div></section>`;
@@ -648,10 +920,10 @@ function mountFiles(item, slot, can, err){
 }
 function openCapa(item, pre){
   const all = ncList(), taken = new Set(CP.items.filter(c => !item || c.id !== item.id).flatMap(c => c.refs));
-  const mineRefs = new Set(item ? item.refs : pre), cand = all.filter(x => !taken.has(x.k) && (isAud() || mineRefs.has(x.k)));
+  const mineRefs = new Set(item ? item.refs : pre), cand = all.filter(x => !taken.has(x.k) && (isMem(CP.D) || mineRefs.has(x.k)));
   const first = cand.find(x => mineRefs.has(x.k)), extra = mineRefs.size > 1 ? ` (+${mineRefs.size - 1} issue terkait)` : '';
   const v = item || {issue: first ? (first.f || first.i.c) + extra : '', rec: '', prio: 'Medium', owner: '', target: plus14(), status: 'Open', pct: 0, end: '', result: '', comment: ''};
-  const aud = isAud(), fol = canFollowItem(CP.D, item), opt = (arr, cur) => arr.map(x => `<option ${x === cur ? 'selected' : ''}>${x}</option>`).join('');
+  const aud = isMem(CP.D), fol = canFollowItem(CP.D, item), opt = (arr, cur) => arr.map(x => `<option ${x === cur ? 'selected' : ''}>${x}</option>`).join('');
   $('#layer').innerHTML = `<div class="sheet" id="sheet"><div class="card" role="dialog" aria-label="Rekomendasi CAPA">
     <h2>${item ? 'Rekomendasi #' + item.no : 'Rekomendasi baru'}</h2>
     <div class="f"><label for="cpIssue">Ringkasan issue</label><textarea class="in" id="cpIssue" rows="2" maxlength="2000" ${aud ? '' : 'readonly'}>${esc(v.issue)}</textarea></div>
