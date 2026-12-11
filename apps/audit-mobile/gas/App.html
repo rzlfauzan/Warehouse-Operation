@@ -2,13 +2,28 @@
 /* MKT Audit SOP — logika halaman. Server: Code.gs (google.script.run). DATA: Data.html. */
 const LBL = {C:'Comply', NC:'Non-comply', NA:'N/A', P:'Belum diaudit'};
 const SHORT = {C:'C', NC:'NC', NA:'N/A', P:'Pending'};
-const SHEETNAME = {TRUCKING:'Trucking Support', EXPORT:'Export', IMPORT:'Import', DC:'Distribution Center', AREA:'Area Terbatas & NC Barang', CY:'CY Handling'};
+const SHEETNAME = {TRUCKING:'Trucking Support', EXPORT:'Export', IMPORT:'Import', DC:'Distribution Center', AREA:'Area Terbatas & NC Barang', CY:'CY Handling', MULTIMODE:'Multimode', MONITORING:'Sistem Monitoring', TIMBANG:'Jembatan Timbang'};
 const UNITN = {'TJ PRIOK':'Tj. Priok', SEMPER:'Semper', MARCEN:'Marcen'};
 const CAT = {DOC:'Dokumen', OPS:'Operasional', SYS:'Sistem/WMS', COMP:'Kepatuhan'};
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const site = c => DATA.sites.find(s => s.code === c);
 const sheetOf = (c, sh) => DATA.sheets.find(s => s.site === c && s.sheet === sh);
+const SV = (path, n) => `<svg width="${n || 22}" height="${n || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+const ICON = { // satu ikon garis per layanan (tanpa pustaka ikon dari luar)
+  EXPORT: SV('<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 14v5h14v-5"/>'),
+  IMPORT: SV('<path d="M12 4v11M8 11l4 4 4-4"/><path d="M5 14v5h14v-5"/>'),
+  TRUCKING: SV('<path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>'),
+  DC: SV('<path d="M3 10l9-6 9 6v10H3z"/><path d="M8 20v-6h8v6M8 17h8"/>'),
+  AREA: SV('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
+  CY: SV('<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 7v10M11 7v10M15 7v10"/>'),
+  MULTIMODE: SV('<path d="M2 17l3-7h10l4 4v3z"/><path d="M5 10V7h6v3"/><circle cx="7" cy="19" r="1.6"/><circle cx="16" cy="19" r="1.6"/>'),
+  MONITORING: SV('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 12l3-3 3 2 4-4M8 20h8M12 16v4"/>'),
+  TIMBANG: SV('<path d="M12 4v16M6 20h12M5 8h14"/><path d="M5 8l-2 6a3 3 0 006 0zM19 8l-2 6a3 3 0 006 0z"/>')
+};
+const TINT = {EXPORT:'sky', IMPORT:'lav', TRUCKING:'teal', DC:'vio', AREA:'pink', CY:'slate', MULTIMODE:'teal', MONITORING:'sky', TIMBANG:'lav'}; // hiasan, bukan status
+const CHEV = SV('<path d="M9 6l6 6-6 6"/>', 20).replace('<svg ', '<svg class="chev" ');
+const initials = u => String(u.nama || u.email).split(/[\s.@]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
 
 /* ---------- server ---------- */
 function API(fn, ...args){
@@ -27,6 +42,7 @@ function parts(doc){
   const s = site(doc.site), out = [];
   for (const sh of s.sheets){
     if (sh === 'CY' && !doc.cy) continue;
+    if (sh === 'MONITORING' && isHist(doc)) continue; // arsip Jul-Sep tidak punya hasil per langkah untuk Sistem Monitoring (nilai resmi ada di dashboard)
     const units = (s.units || {})[sh];
     if (units && units.length) units.forEach(u => out.push({key: sh + '|' + u, sheet: sh, unit: u, label: SHEETNAME[sh] + ' · ' + (UNITN[u] || u)}));
     else out.push({key: sh, sheet: sh, unit: null, label: SHEETNAME[sh]});
@@ -124,9 +140,9 @@ function go(v, push){
   if (['layanan','isi','ringkasan'].includes(v) && !S.D) v = 'dokumen';
   if (v === 'isi' && !curPart()) v = 'layanan';
   S.view = v;
-  document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v || (['layanan','isi','ringkasan'].includes(v) && a.dataset.v === 'dokumen')));
-  closeNav();
-  ({dokumen:vDocs, layanan:vParts, isi:vFill, ringkasan:vSum, bantuan:vHelp})[v]();
+  document.querySelectorAll('.nav a[data-v], .bnav a[data-v]').forEach(a => a.classList.toggle('on', a.dataset.v === v || (['layanan','isi','ringkasan'].includes(v) && a.dataset.v === 'dokumen') || (v === 'capadoc' && a.dataset.v === 'capa')));
+  document.body.classList.toggle('focus', v === 'isi'); // bar bawah disembunyikan saat mengisi langkah
+  ({dokumen:vDocs, layanan:vParts, isi:vFill, ringkasan:vSum, bantuan:vHelp, dashboard:vDash, capa:vCapa, capadoc:vCapaDoc})[v]();
   if (v !== 'isi') window.scrollTo(0, 0);
   if (push !== false) try { google.script.history.push({v}, {}, v); } catch(e){}
 }
@@ -150,33 +166,55 @@ async function refreshDoc(){ // ambil isian auditor lain tanpa membuang antrean 
 }
 
 /* ---------- daftar dokumen ---------- */
+const SEARCH_ICO = SV('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>', 20).replace('<svg ', '<svg class="sico" ');
+let DQ = {q:'', st:'all', site:'all'};
 async function vDocs(){
   loading('Memuat dokumen audit…');
   try { await drain(); } catch(e){}
-  try { const r = await API('apiBootstrap'); S.user = r.user; S.docs = r.docs; S.nextNo = r.nextNo; showUser(); }
+  try { const r = await API('apiBootstrap'); S.user = r.user; S.docs = r.docs; S.nextNo = r.nextNo; showUser(); setBadges(); }
   catch(e){ return failView(e, vDocs); }
   if (S.view !== 'dokumen') return;
   const row = d => {
     const s = site(d.site), t = d.sum, pr = t.total ? Math.round(t.done/t.total*100) : 0, pct = (t.C+t.NC) ? t.C/(t.C+t.NC) : null;
     return `<button class="doc" data-doc="${esc(d.id)}" type="button">
-      <span class="no">${esc(d.no)}</span>
-      <span>${isMdn(d) ? '<span class="pill p-mdn">SOP Medan</span> ' : ''}<span class="pill ${d.status === 'final' ? 'p-final">Final' : 'p-draft">Draft'}</span></span>
-      <span class="meta"><span><b>${esc(s ? s.name : d.site)}</b></span><span>${fmtDate(d.date)}</span>
-        <span>${t.done + '/' + t.total + ' langkah'}</span><span>Compliance ${pctTxt(pct)}</span><span>${esc(d.leadName || '')}</span></span>
+      <span class="tile">${esc(d.site)}</span>
+      <span class="dmain"><span class="dtop"><span class="no">${esc(d.no)}</span>${isMdn(d) ? '<span class="pill p-mdn">SOP Medan</span>' : ''}<span class="pill ${d.status === 'final' ? 'p-final">Final' : 'p-draft">Draft'}</span></span>
+        <span class="meta"><span><b>${esc(s ? s.name : d.site)}</b></span><span>${fmtDate(d.date)}</span>
+          <span>${t.done + '/' + t.total + ' langkah'}</span><span>Compliance ${pctTxt(pct)}</span><span class="ld">${esc(d.leadName || '')}</span></span></span>
+      ${CHEV}
       <span class="bar">${barI(pr)}</span></button>`; };
   const byUpd = (a,b) => (b.upd||0) - (a.upd||0);
-  const now = S.docs.filter(d => !isHist(d)).sort(byUpd), old = S.docs.filter(isHist).sort((a,b) => String(a.no).localeCompare(String(b.no)));
+  const sitesIn = [...new Set(S.docs.map(d => d.site))];
+  const hay = d => [d.no, d.site, (site(d.site)||{}).name, d.leadName, d.status === 'final' ? 'final' : 'draft', fmtDate(d.date)].join(' ').toLowerCase();
+  const match = d => (DQ.st === 'all' || (DQ.st === 'nc' ? d.sum.NC > 0 : d.status === DQ.st)) && (DQ.site === 'all' || d.site === DQ.site)
+    && DQ.q.toLowerCase().split(/\s+/).filter(Boolean).every(w => hay(d).includes(w));
+  const listHtml = () => {
+    const now = S.docs.filter(d => !isHist(d) && match(d)).sort(byUpd), old = S.docs.filter(d => isHist(d) && match(d)).sort((a,b) => String(a.no).localeCompare(String(b.no)));
+    const filtered = DQ.q || DQ.st !== 'all' || DQ.site !== 'all';
+    return `<section class="sec"><div class="thead">Sedang berjalan <span class="cnt">${now.length}</span></div>
+      <div class="docs">${now.map(row).join('') || `<div class="empty">${filtered ? 'Tidak ada dokumen yang cocok.' : 'Belum ada audit baru.'}</div>`}</div></section>
+    <section class="sec"><div class="thead">Arsip Juli sampai September 2026 <span class="cnt">${old.length}</span></div>
+      <div class="docs">${old.map(row).join('') || `<div class="empty">${filtered ? 'Tidak ada dokumen yang cocok.' : 'Arsip belum diimpor. Admin perlu menjalankan setup() sekali lagi.'}</div>`}</div></section>`; };
+  const chipRow = () => [['all','Semua'],['draft','Draft'],['final','Final'],['nc','Ada NC']].map(([k,l]) => `<button class="chip ${DQ.st === k ? 'on' : ''}" data-st="${k}" type="button">${l}</button>`).join('')
+    + (sitesIn.length > 1 ? '<span class="vsep"></span>' + [['all','Semua cabang'], ...sitesIn.map(c => [c, c])].map(([k,l]) => `<button class="chip ${DQ.site === k ? 'on' : ''}" data-site="${esc(k)}" type="button">${esc(l)}</button>`).join('') : '');
   $('#view').innerHTML = `
     <div class="ph"><div><h1>Dokumen Audit</h1></div>
-      ${canWrite() ? '<button class="btn pri" id="newBtn" type="button">+ Buat dokumen audit</button>' : ''}</div>
+      ${canWrite() ? '<button class="btn pri go" id="newBtn" type="button">Buat dokumen audit</button>' : ''}</div>
     ${canWrite() ? '' : `<div class="err">${esc(S.user.email)} belum terdaftar sebagai auditor, jadi Anda hanya bisa melihat. Minta admin menambahkan email ini di sheet PENGGUNA.</div>`}
-    <div class="card"><div class="thead">Sedang berjalan</div>
-      <div class="docs">${now.map(row).join('') || '<div class="empty">Belum ada audit baru.</div>'}</div></div>
-    <div class="card"><div class="thead">Arsip Juli sampai September 2026</div>
-      <div class="docs">${old.map(row).join('') || '<div class="empty">Arsip belum diimpor. Admin perlu menjalankan setup() sekali lagi.</div>'}</div></div>
+    <div class="searchbar">${SEARCH_ICO}<input id="dq" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Cari nomor, cabang, auditor, tanggal" aria-label="Cari dokumen audit" value="${esc(DQ.q)}"><button class="sclear" id="dqx" type="button" aria-label="Hapus pencarian" ${DQ.q ? '' : 'hidden'}>×</button></div>
+    <div class="chips fchips" id="dchips" aria-label="Saring dokumen">${chipRow()}</div>
+    <div id="dlist">${listHtml()}</div>
 `;
+  const bindDocs = () => document.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { S.part = null; openDoc(b.dataset.doc); });
+  const redo = () => { $('#dlist').innerHTML = listHtml(); $('#dchips').innerHTML = chipRow(); $('#dqx').hidden = !DQ.q; bindDocs(); bindChips(); };
+  const bindChips = () => {
+    document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { DQ.st = b.dataset.st; redo(); });
+    document.querySelectorAll('[data-site]').forEach(b => b.onclick = () => { DQ.site = b.dataset.site; redo(); }); };
+  $('#dq').oninput = e => { DQ.q = e.target.value; redo(); };
+  $('#dqx').onclick = () => { DQ.q = ''; $('#dq').value = ''; redo(); $('#dq').focus(); };
+  bindChips();
   const nb = $('#newBtn'); if (nb) nb.onclick = openNew;
-  document.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { S.part = null; openDoc(b.dataset.doc); });
+  bindDocs();
 }
 function openNew(){
   const today = new Date(Date.now() + 7*3600e3).toISOString().slice(0,10);
@@ -194,7 +232,7 @@ function openNew(){
         <small>Tidak bisa diubah setelah dokumen dibuat.</small></div>
     </div>
     <div id="newErr"></div>
-    <div class="row"><button class="btn ghost" type="button" id="cancel">Batal</button><button class="btn pri" type="submit" id="mk">Buat dokumen</button></div>
+    <div class="row"><button class="btn ghost" type="button" id="cancel">Batal</button><button class="btn pri go" type="submit" id="mk">Buat dokumen</button></div>
   </form></div>`;
   const sync = () => { const c = $('#fSite').value, s = site(c);
     $('#fullRow').hidden = !s.sheets.includes('TRUCKING'); if (!s.sheets.includes('TRUCKING')) $('#fFull').checked = false;
@@ -230,22 +268,24 @@ function vParts(){
   const cards = parts(d).map(p => { const t = stats(p), pr = t.total ? Math.round(t.done/t.total*100) : 0;
     const never = sheetOf(d.site, p.sheet).items.every(i => (prevOf(i,p).g || 'P') === 'P');
     return `<button class="part" data-part="${p.key}" type="button">
-      <h3>${esc(p.label)}</h3>
-      ${never ? '<span class="pill p-opt" style="align-self:flex-start">Belum pernah diaudit</span>' : ''}
-      <div class="k"><span>${t.done + '/' + t.total + ' langkah'}</span><span>Comply ${pctTxt(t.pct)}</span></div>
-      <div class="bar">${barI(pr)}</div>
+      <span class="ptile tn-${TINT[p.sheet] || 'lav'}">${ICON[p.sheet] || ICON.EXPORT}</span>
+      <span class="pmain"><b class="ptitle">${esc(p.label)}</b><span class="psub">${t.done + '/' + t.total + ' langkah · Comply ' + pctTxt(t.pct)}</span></span>
+      ${CHEV}
+      ${never ? '<span class="pill p-opt pn">Belum pernah diaudit</span>' : ''}
+      <span class="bar">${barI(pr)}</span>
       ${t.need ? `<span class="warn">${t.need} NC belum ada temuan</span>` : ''}</button>`; }).join('');
   $('#view').innerHTML = `
     <div class="crumb"><a href="#" data-go="dokumen">Dokumen audit</a><span>/</span><span>${esc(d.no)}</span></div>
     <div class="ph"><div><h1>${esc(s.name)}</h1>${isHist(d) ? '<p>Arsip, hanya bisa dibaca.</p>' : ''}</div>
-      <button class="btn" type="button" data-go="ringkasan">Lihat ringkasan</button></div>
+      <button class="btn go" type="button" data-go="ringkasan">Lihat ringkasan</button>${isHist(d) ? '' : `<button class="btn" type="button" id="capaBtn">CAPA</button>`}</div>
     ${docHead()}
     <div class="parts">${cards}</div>`;
   document.querySelectorAll('[data-part]').forEach(b => b.onclick = () => { S.part = b.dataset.part; S.sec = null; go('isi'); });
+  const cb = $('#capaBtn'); if (cb) cb.onclick = () => { CP.id = d.id; CP.sel = new Set(); go('capadoc'); };
 }
 
 /* ---------- isi audit ---------- */
-let filt = 'all';
+let filt = 'all', SQ = '';
 function vFill(){
   const d = S.D.doc, p = curPart(), {secs, items} = partItems(d, p), lock = isLocked();
   if (!secs.find(x => x.id === S.sec)) S.sec = secs[0].id;
@@ -253,7 +293,9 @@ function vFill(){
   const chips = secs.map(x => { const its = items.filter(i => i.s === x.id), dn = its.filter(i => isDone(ansOf(p,i.n))).length;
     return `<button class="chip ${x.id === S.sec ? 'on' : ''}" data-sec="${x.id}" type="button">${esc(x.id)} <span class="c">${dn}/${its.length}</span></button>`; }).join('');
   const sec = secs.find(x => x.id === S.sec);
-  let list = items.filter(i => i.s === sec.id);
+  const sq = SQ.trim().toLowerCase();
+  const sHay = i => [i.n, i.c, i.r, i.a, i.k, (ansOf(p,i.n).f || '')].join(' ').toLowerCase();
+  let list = sq ? items.filter(i => sq.split(/\s+/).every(w => sHay(i).includes(w))) : items.filter(i => i.s === sec.id);
   if (filt === 'todo') list = list.filter(i => !isDone(ansOf(p,i.n)));
   if (filt === 'nc') list = list.filter(i => { const a = ansOf(p,i.n); return a.g === 'NC'; });
   const pr = t.total ? Math.round(t.done/t.total*100) : 0;
@@ -267,16 +309,20 @@ function vFill(){
       <div class="chips" role="tablist" aria-label="Tahap">${chips}</div>
     </div></div>
     ${S.D.doc.status === 'final' ? '<div class="locked">Dokumen terkunci.</div>' : (!canWrite() ? '<div class="err">Akun Anda belum terdaftar sebagai auditor, jadi hanya bisa melihat.</div>' : '')}
-    <div class="sechead"><b>${esc(sec.name)}</b><small>${esc(sec.sop)}${sec.opt ? ' · belum pernah diaudit' : ''}</small></div>
+    <div class="searchbar">${SEARCH_ICO}<input id="sq" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Cari langkah, no, atau rujukan SOP" aria-label="Cari langkah SOP" value="${esc(SQ)}"><button class="sclear" id="sqx" type="button" aria-label="Hapus pencarian" ${SQ ? '' : 'hidden'}>×</button></div>
+    ${sq ? `<div class="sechead"><b>Hasil pencarian</b><small>${list.length} langkah di semua tahap${filt !== 'all' ? ' · saringan aktif' : ''}</small></div>` : `<div class="sechead"><b>${esc(sec.name)}</b><small>${esc(sec.sop)}${sec.opt ? ' · belum pernah diaudit' : ''}</small></div>`}
     <div class="seg2" role="group" aria-label="Saring langkah">
       ${[['all','Semua'],['todo','Belum lengkap'],['nc','Ada NC']].map(([k,l]) => `<button class="chip ${filt === k ? 'on' : ''}" data-f="${k}" type="button">${l}</button>`).join('')}</div>
     <div id="steps" style="display:flex;flex-direction:column;gap:12px">${list.map(i => stepCard(p, i, lock)).join('') || '<div class="card empty">Tidak ada langkah dengan saringan ini.</div>'}</div>
-    ${nx ? `<button class="btn block" id="nextSec" data-to="${nx.id}" type="button">Lanjut ke ${esc(nx.id)}: ${esc(nx.name)}</button>`
+    ${nx ? `<button class="btn block go" id="nextSec" data-to="${nx.id}" type="button">Lanjut ke ${esc(nx.id)}: ${esc(nx.name)}</button>`
          : `<button class="btn pri block" type="button" data-go="layanan">Kembali ke daftar layanan</button>`}`;
   if (Object.keys(Q).length) setSaved('pending'); else if (S.D.doc.upd) setSaved('ok');
   document.querySelectorAll('[data-sec]').forEach(b => b.onclick = () => { S.sec = b.dataset.sec; vFill(); window.scrollTo(0,0); });
   document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filt = b.dataset.f; vFill(); });
   const nb = $('#nextSec'); if (nb) nb.onclick = () => { S.sec = nb.dataset.to; vFill(); window.scrollTo(0,0); };
+  const sqi = $('#sq');
+  sqi.oninput = e => { SQ = e.target.value; const pos = e.target.selectionStart; clearTimeout(vFill.t); vFill.t = setTimeout(() => { vFill(); const n = $('#sq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch(_){} }, 200); };
+  $('#sqx').onclick = () => { SQ = ''; vFill(); };
   bindSteps(p, lock);
   const on = document.querySelector('.chip.on[data-sec]'); if (on) on.scrollIntoView({inline:'center', block:'nearest'});
 }
@@ -404,6 +450,249 @@ function vSum(){
 }
 
 /* ---------- bantuan ---------- */
+// ---------- dashboard: nilai konsol dan per cabang ----------
+let DB = {mode:'konsol', per:'now'};
+const cmpl = t => (t.C + t.NC) ? t.C / (t.C + t.NC) : null; // % Compliance = C / (C + NC), N/A tidak dihitung
+// Arsip Jul-Sep: angka mengikuti sheet SUMMARY di file audit (termasuk Multimode, Sistem Monitoring, Jembatan Timbang)
+const offOf = d => isHist(d) ? ((site(d.site) || {}).official || null) : null;
+const totOf = d => { const o = offOf(d); return o ? {total:o.total, done:o.total, C:o.C, NC:o.NC, NA:o.NA} : d.sum; };
+const pctOf = d => { const o = offOf(d); return o && o.pct != null ? o.pct / 100 : cmpl(totOf(d)); };
+function latestBySite(list){ const m = {};
+  list.forEach(d => { const o = m[d.site]; if (!o || String(d.date) > String(o.date) || (String(d.date) === String(o.date) && (d.upd||0) > (o.upd||0))) m[d.site] = d; });
+  return Object.values(m); }
+const deltaTxt = (cur, old) => { if (cur == null || old == null) return '';
+  const d = (cur - old) * 100, s = Math.abs(d) < 0.05 ? 'eq' : d > 0 ? 'up' : 'dn';
+  return `<span class="delta ${s}" title="Selisih dengan arsip Juli sampai September">${d > 0.05 ? '+' : d < -0.05 ? '\u2212' : '\u00b1'}${Math.abs(d).toFixed(1).replace('.', ',')} poin</span>`; };
+async function vDash(){
+  loading('Memuat dashboard\u2026');
+  try { await drain(); } catch(e){}
+  try { const r = await API('apiBootstrap'); S.user = r.user; S.docs = r.docs; S.nextNo = r.nextNo; showUser(); setBadges(); }
+  catch(e){ return failView(e, vDash); }
+  if (S.view !== 'dashboard') return;
+  if (DB.per === 'now' && !S.docs.some(d => !isHist(d))) DB.per = 'old'; // belum ada audit baru: tampilkan arsip
+  drawDash();
+}
+function drawDash(){
+  const pick = hist => latestBySite(S.docs.filter(d => isHist(d) === hist));
+  const cur = pick(DB.per === 'old'), arsip = pick(true), arsipBy = {}; arsip.forEach(d => arsipBy[d.site] = d);
+  const sum = cur.reduce((a, d) => { const t = totOf(d); ['total','done','C','NC','NA'].forEach(k => a[k] += t[k] || 0); return a; }, {total:0, done:0, C:0, NC:0, NA:0});
+  const pc = cmpl(sum), prog = sum.total ? Math.round(sum.done / sum.total * 100) : 0;
+  const curSites = new Set(cur.map(d => d.site)); // pembanding: arsip dari cabang yang sama saja
+  const arsipSum = arsip.filter(d => curSites.has(d.site)).reduce((a, d) => { const t = totOf(d); a.C += t.C || 0; a.NC += t.NC || 0; return a; }, {C:0, NC:0});
+  const dl = DB.per === 'now' ? deltaTxt(pc, cmpl(arsipSum)) : '';
+  const nm = d => (site(d.site) || {}).name || d.site;
+  const byVal = cur.slice().sort((a, b) => (pctOf(b) ?? -1) - (pctOf(a) ?? -1));
+  const stat = d => d.status === 'final' ? '<span class="pill p-final">Final</span>' : '<span class="pill p-draft">Draft</span>';
+  const line = d => { const t = totOf(d), p = pctOf(d), w = p == null ? 0 : Math.round(p * 100);
+    return `<button class="rrow" data-doc="${esc(d.id)}" type="button"><span class="tile">${esc(d.site)}</span>
+      <span><span class="nm">${esc(nm(d))}</span> ${stat(d)}<br><span class="sb">${fmtDate(d.date)} \u00b7 ${t.done}/${t.total} langkah</span></span>
+      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="val">${pctTxt(p)}</span>${DB.per === 'now' ? deltaTxt(p, arsipBy[d.site] ? pctOf(arsipBy[d.site]) : null) : ''}</span>
+      <span class="bar">${barI(w)}</span></button>`; };
+  const deptRows = d => { const o = offOf(d); if (!o || !o.depts) return '';
+    return '<span class="depts">' + o.depts.map(x => { const p = x[5] != null ? x[5] / 100 : (x[2] + x[3]) ? x[2] / (x[2] + x[3]) : null; // x[5] = % tertulis di SUMMARY bila berbeda dari hitungan
+      return `<span class="dr"><span class="dn">${esc(x[0])}</span><span class="dv">${pctTxt(p)}</span></span>`; }).join('') + '</span>'
+      + (o.note ? `<span class="sb" style="color:var(--muted);font-size:12px">${esc(o.note)}</span>` : ''); };
+  const card = d => { const t = totOf(d), p = pctOf(d), w = p == null ? 0 : Math.round(p * 100), pr = t.total ? Math.round(t.done / t.total * 100) : 0;
+    return `<button class="card bcard" data-doc="${esc(d.id)}" type="button">
+      <span class="top2"><span class="tile">${esc(d.site)}</span><span><b>${esc(nm(d))}</b><br><small class="sb" style="color:var(--muted)">${fmtDate(d.date)}</small></span><span class="pct">${pctTxt(p)}</span></span>
+      <span class="bar">${barI(w)}</span>
+      <span class="cnt"><span class="pill p-C">C ${t.C}</span><span class="pill p-NC">NC ${t.NC}</span><span class="pill p-NA">N/A ${t.NA}</span>${stat(d)}${DB.per === 'now' ? deltaTxt(p, arsipBy[d.site] ? pctOf(arsipBy[d.site]) : null) : ''}</span>
+      <span class="sb" style="color:var(--muted);font-size:12.5px">Terisi ${t.done}/${t.total} langkah (${pr}%)</span>
+      ${deptRows(d)}</button>`; };
+  const body = !cur.length ? '<div class="empty">Belum ada audit pada periode ini.</div>'
+    : DB.mode === 'konsol' ? `
+      <div class="dkpi">
+        <div class="card hero"><small>% Compliance konsol</small><div class="big">${pctTxt(pc)}</div><small>${cur.length} cabang ${dl ? '\u00b7 ' + dl.replace(/<[^>]+>/g, '') + ' vs arsip' : ''}</small></div>
+        <div class="card"><small>Langkah terisi</small><div class="big">${sum.done}<small>/${sum.total}</small></div></div>
+        <div class="card"><small>Non Comply</small><div class="big nc">${sum.NC}</div></div>
+        <div class="card"><small>Comply</small><div class="big">${sum.C}</div></div>
+        <div class="card"><small>N/A</small><div class="big">${sum.NA}</div></div>
+        <div class="card"><small>Progres pengisian</small><div class="big">${prog}%</div></div>
+      </div>
+      <section class="sec"><div class="thead">Peringkat cabang <span class="cnt">${cur.length}</span></div><div class="card rank">${byVal.map(line).join('')}</div></section>`
+    : `<div class="bcards">${byVal.map(card).join('')}</div>`;
+  $('#view').innerHTML = `
+    <div class="ph"><div><h1>Dashboard</h1><p>Nilai dari dokumen audit terbaru tiap cabang. % Compliance = C \u00f7 (C + NC), N/A tidak dihitung.</p></div></div>
+    <div class="segctl" role="group" aria-label="Tampilan">
+      <button type="button" data-m="konsol" class="${DB.mode === 'konsol' ? 'on' : ''}">Konsol</button>
+      <button type="button" data-m="cabang" class="${DB.mode === 'cabang' ? 'on' : ''}">Per cabang</button></div>
+    <div class="chips fchips" aria-label="Periode">
+      <button class="chip ${DB.per === 'now' ? 'on' : ''}" data-p="now" type="button">Audit baru</button>
+      <button class="chip ${DB.per === 'old' ? 'on' : ''}" data-p="old" type="button">Arsip Jul\u2013Sep 2026</button></div>
+    ${body}`;
+  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { DB.mode = b.dataset.m; drawDash(); });
+  document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { DB.per = b.dataset.p; drawDash(); });
+  document.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { S.part = null; openDoc(b.dataset.doc); });
+}
+
+// ---------- CAPA: rekomendasi atas temuan NC ----------
+const CP = {id:null, D:null, ans:null, items:[], others:[], people:[], open:null, sel:new Set()};
+const stPill = s => s === 'Closed' ? 'p-final' : s === 'In Progress' ? 'p-draft' : 'p-NC';
+const prPill = p => p === 'High' ? 'p-NC' : p === 'Medium' ? 'p-draft' : 'p-NA';
+const isAud = () => !!S.user && (S.user.peran === 'admin' || S.user.peran === 'auditor');
+const canFollow = d => isAud() || (!!S.user && S.user.peran === 'auditee' && String(S.user.cabang || '').toUpperCase().split(/[\s,;]+/).includes(String(d.site).toUpperCase()));
+const isPicOf = c => !!S.user && !!c && !!c.picEmail && c.picEmail.toLowerCase() === S.user.email.toLowerCase();
+const canFollowItem = (d, c) => canFollow(d) || isPicOf(c);
+const tstamp = t => `${fmtDate(new Date(t).toString())} ${timeTxt(t)}`;
+function capaBadge(n){ ['#capaBadge', '#bnCapa'].forEach(id => { const el = $(id); if (el) { el.textContent = n; el.hidden = !n; } }); }
+const pct1 = v => v == null ? '–' : Number(v).toFixed(1).replace('.', ',') + '%';
+const plus14 = () => { const t = new Date(); t.setDate(t.getDate() + 14); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
+async function vCapa(){
+  loading('Memuat CAPA…');
+  try { await drain(); } catch(e){}
+  let ov, mine = [];
+  try { const r = await API('apiBootstrap'); S.user = r.user; S.docs = r.docs; S.nextNo = r.nextNo; showUser(); setBadges(); ov = await API('apiCapaOverview'); mine = await API('apiCapaMine'); capaBadge(mine.length); }
+  catch(e){ return failView(e, vCapa); }
+  if (S.view !== 'capa') return;
+  const mineDocs = new Set(mine.map(t => t.doc));
+  const visible = d => isAud() || !S.user || S.user.peran !== 'auditee' || canFollow(d) || mineDocs.has(d.id);
+  const now = S.docs.filter(d => !isHist(d) && visible(d)).sort((a, b) => (b.upd || 0) - (a.upd || 0));
+  const row = d => { const o = ov[d.id] || {items:0, issues:0, pct:null}, nc = d.sum.NC, s = site(d.site);
+    return `<button class="doc" data-capa="${esc(d.id)}" type="button"><span class="tile">${esc(d.site)}</span>
+      <span class="dmain"><span class="dtop"><span class="no">${esc(d.no)}</span><span class="pill ${d.status === 'final' ? 'p-final">Final' : 'p-draft">Draft'}</span></span>
+        <span class="meta"><span><b>${esc(s ? s.name : d.site)}</b></span><span>${fmtDate(d.date)}</span><span>${nc} issue NC</span><span>${o.items} rekomendasi</span><span>${o.issues}/${nc} issue terkelompok</span><span>Progres ${pct1(o.pct)}</span></span></span>
+      ${CHEV}<span class="bar">${barI(Math.round(o.pct || 0))}</span></button>`; };
+  const mineRow = t => `<button class="doc" data-capa="${esc(t.doc)}" data-open="${esc(t.id)}" type="button"><span class="tile">${esc(t.site)}</span>
+    <span class="dmain"><span class="dtop"><span class="no">${esc(t.no)} · #${t.n}</span>${t.isNew ? '<span class="pill p-NC">Baru</span>' : ''}<span class="pill ${prPill(t.prio)}">${esc(t.prio)}</span></span>
+      <span class="meta"><span><b>${esc(t.issue || t.rec)}</b></span><span>Target ${t.target ? fmtDate(t.target) : '–'}</span><span>${esc(t.status)} · ${t.pct}%</span></span></span>${CHEV}</button>`;
+  const hist = DATA.sites.filter(s => s.official && s.official.capa).map(s => { const c = s.official.capa;
+    return `<div class="card bcard"><span class="top2"><span class="tile">${esc(s.code)}</span><span><b>${esc(s.name)}</b><br><small style="color:var(--muted)">${esc(s.audit_no)} · ${fmtDate(s.date)}</small></span><span class="pct">${pct1(c.pct)}</span></span>
+      <span class="bar">${barI(Math.round(c.pct))}</span>
+      <span class="cnt"><span class="pill p-final">Closed ${c.closed}</span><span class="pill p-draft">In Progress ${c.prog}</span><span class="pill p-NC">Open ${c.open}</span><span class="pill p-NA">Total ${c.total}</span></span></div>`; }).join('');
+  $('#view').innerHTML = `
+    <div class="ph"><div><h1>CAPA</h1><p>Temuan NC dikelompokkan auditor menjadi rekomendasi. Cabang yang diaudit mengisi hasil tindak lanjutnya.</p></div></div>
+    ${mine.length ? `<section class="sec"><div class="thead">Tugas untuk Anda <span class="cnt">${mine.length} action plan</span></div><div class="docs">${mine.map(mineRow).join('')}</div></section>` : ''}
+    <section class="sec"><div class="thead">Audit berjalan <span class="cnt">${now.length}</span></div>
+      <div class="docs">${now.map(row).join('') || '<div class="empty">Belum ada dokumen audit baru.</div>'}</div></section>
+    <section class="sec"><div class="thead">Riwayat CAPA audit Jul–Sep 2026 <span class="cnt">% temuan yang sudah Closed</span></div>
+      <div class="bcards">${hist}</div></section>`;
+  document.querySelectorAll('[data-capa]').forEach(b => b.onclick = () => { CP.id = b.dataset.capa; CP.open = b.dataset.open || null; CP.sel = new Set(); go('capadoc'); });
+}
+const ncList = () => { const out = [];
+  parts(CP.D).forEach(p => partItems(CP.D, p).items.forEach(i => { const a = (CP.ans[p.key] || {})[i.n] || {}; if (a.g === 'NC') out.push({k: p.key + '|' + i.n, p, i, f: a.f || ''}); }));
+  return out; };
+async function vCapaDoc(){
+  if (!CP.id) return go('capa');
+  loading('Memuat CAPA dokumen…');
+  try { const g = await API('apiGetDoc', CP.id), l = await API('apiCapaList', CP.id); if (!S.user) S.user = l.user; CP.D = g.doc; CP.ans = g.ans; CP.items = l.items; CP.others = l.others; CP.people = l.people || []; }
+  catch(e){ return failView(e, vCapaDoc); }
+  if (S.view !== 'capadoc') return;
+  drawCapaDoc();
+  if (CP.open) { const it = CP.items.find(c => c.id === CP.open); CP.open = null; if (it) openCapa(it); }
+}
+function drawCapaDoc(){
+  const d = CP.D, s = site(d.site), all = ncList(), taken = new Set(CP.items.flatMap(c => c.refs)), free = all.filter(x => !taken.has(x.k));
+  [...CP.sel].forEach(k => { if (!free.some(x => x.k === k)) CP.sel.delete(k); });
+  const n = {open:0, prog:0, closed:0}; let sum = 0;
+  CP.items.forEach(c => { if (c.status === 'Closed') n.closed++; else if (c.status === 'In Progress') n.prog++; else n.open++; sum += c.pct; });
+  const avg = CP.items.length ? sum / CP.items.length : null, off = (s || {}).official, ac = off && off.capa;
+  const histChips = [ac ? `<span class="pill p-final">Arsip Jul–Sep 2026: ${pct1(ac.pct)} (${ac.closed}/${ac.total} Closed)</span>` : '']
+    .concat(CP.others.map(o => `<span class="pill p-draft">${esc(o.no)} · ${fmtDate(o.date)}: ${pct1(o.pct)}</span>`)).join('');
+  const issRow = x => `<label class="iss"><input type="checkbox" data-k="${esc(x.k)}" ${CP.sel.has(x.k) ? 'checked' : ''} ${isAud() ? '' : 'disabled'}>
+      <span><b>${esc(x.p.label)} · #${x.i.n}</b><br>${esc(x.i.c)}${x.f ? `<br><q>${esc(x.f)}</q>` : ''}</span></label>`;
+  const card = c => `<button class="card capa" data-cp="${esc(c.id)}" type="button">
+      <span class="top2"><b>#${c.no}</b><span class="pill ${prPill(c.prio)}">${esc(c.prio)}</span><span class="pill ${stPill(c.status)}">${esc(c.status)}</span><span class="pct" style="font-size:20px">${c.pct}%</span></span>
+      <span class="ct">${esc(c.issue || '(tanpa ringkasan)')}</span><span class="cr"><small>Rekomendasi</small>${esc(c.rec)}</span>
+      <span class="bar">${barI(c.pct)}</span>
+      <span class="sb" style="color:var(--muted);font-size:12.5px">${c.refs.length} issue · PIC ${esc(c.owner || '–')}${c.picEmail ? (c.seen ? ' ✓ dibuka' : c.notif ? ' · notifikasi terkirim' : '') : ''} · Target ${c.target ? fmtDate(c.target) : '–'}${c.ab ? ' · diisi ' + esc(c.ab.split('@')[0]) : ''}${c.before.length || c.after.length ? ` · 📎 ${c.before.length} sebelum / ${c.after.length} sesudah` : ''}</span></button>`;
+  $('#view').innerHTML = `
+    <div class="crumb"><a href="#" data-go="capa">CAPA</a> / <span>${esc(d.no)}</span></div>
+    <div class="ph"><div><h1>${esc(s ? s.name : d.site)}</h1><p>${esc(d.no)} · ${fmtDate(d.date)}</p></div></div>
+    <div class="dkpi k4">
+      <div class="card hero"><small>% Avg. Progress CAPA</small><div class="big">${pct1(avg)}</div><small>${CP.items.length} rekomendasi dari ${all.length} issue NC</small></div>
+      <div class="card"><small>Open</small><div class="big nc">${n.open}</div></div>
+      <div class="card"><small>In Progress</small><div class="big">${n.prog}</div></div>
+      <div class="card"><small>Closed</small><div class="big">${n.closed}</div></div>
+    </div>
+    <div class="card pad"><small style="color:var(--muted)">Riwayat CAPA cabang ini (hanya persentase)</small><div class="cnt" style="margin-top:8px">${histChips || '<span class="sb" style="color:var(--muted)">Belum ada riwayat.</span>'}</div></div>
+    ${isAud() ? '' : '<div class="err">Rekomendasi disusun oleh auditor. Akun Anda dapat mengisi tindak lanjut bila terdaftar sebagai auditee cabang ini.</div>'}
+    <section class="sec"><div class="thead">Issue NC belum punya rekomendasi <span class="cnt">${free.length}</span></div>
+      ${free.length ? `<div class="card pad isslist">${free.map(issRow).join('')}</div>` : `<div class="empty">${all.length ? 'Semua issue NC sudah masuk rekomendasi.' : 'Dokumen ini tidak punya temuan NC.'}</div>`}
+      ${isAud() && free.length ? `<div class="row" style="justify-content:flex-start"><button class="btn pri" id="cpNew" type="button" ${CP.sel.size ? '' : 'disabled'}>Buat 1 rekomendasi dari ${CP.sel.size} issue terpilih</button>
+        <button class="btn ghost" id="cpAll" type="button">${CP.sel.size === free.length ? 'Batal pilih semua' : 'Pilih semua'}</button></div>` : ''}</section>
+    <section class="sec"><div class="thead">Rekomendasi <span class="cnt">${CP.items.length}</span></div>
+      <div class="bcards">${CP.items.map(card).join('') || '<div class="empty">Belum ada rekomendasi.</div>'}</div></section>`;
+  document.querySelectorAll('.iss input').forEach(b => b.onchange = () => { b.checked ? CP.sel.add(b.dataset.k) : CP.sel.delete(b.dataset.k); drawCapaDoc(); });
+  const nb = $('#cpNew'); if (nb) nb.onclick = () => openCapa(null, [...CP.sel]);
+  const ab = $('#cpAll'); if (ab) ab.onclick = () => { CP.sel = CP.sel.size === free.length ? new Set() : new Set(free.map(x => x.k)); drawCapaDoc(); };
+  document.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => openCapa(CP.items.find(c => c.id === b.dataset.cp)));
+}
+/* lampiran: foto (dikompres) atau file apa saja; ketuk untuk ambil/pilih, atau seret file ke kotak */
+const FMAX = 5, FBYTES = 8 * 1024 * 1024;
+const loadImg = f => new Promise((res, rej) => { const u = URL.createObjectURL(f), i = new Image(); i.onload = () => { URL.revokeObjectURL(u); res(i); }; i.onerror = () => { URL.revokeObjectURL(u); rej(new Error('bukan gambar')); }; i.src = u; });
+const readURL = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('File tidak terbaca.')); r.readAsDataURL(f); });
+async function prepFile(f){
+  if (/^image\//.test(f.type)) { try { const img = await loadImg(f); return {name: f.name.replace(/\.\w+$/, '') + '.jpg', mime: 'image/jpeg', data: resize(img, 1600, .8), th: resize(img, 120, .45)}; } catch(e){} }
+  if (f.size > FBYTES) throw new Error(f.name + ': terlalu besar (maks 8 MB).');
+  return {name: f.name, mime: f.type || 'application/octet-stream', data: await readURL(f), th: ''};
+}
+function mountFiles(item, slot, can, err){
+  const box = $('#fl-' + slot), key = slot === 'sebelum' ? 'before' : 'after'; let busy = false;
+  const ext = n => (String(n).split('.').pop() || 'FILE').slice(0, 4).toUpperCase();
+  const draw = () => { const list = item[key];
+    box.innerHTML = `<div class="thumbs fls">${list.map(q => `<figure><a href="${esc(q.url)}" target="_blank" rel="noopener">${/^image\//.test(q.mime) && q.th ? `<img src="${q.th}" alt="${esc(q.name)}">` : `<span class="fx">${esc(ext(q.name))}</span>`}<small>${esc(q.name)}</small></a>${can ? `<button type="button" data-del="${esc(q.id)}" aria-label="Hapus lampiran">×</button>` : ''}</figure>`).join('')}</div>
+      ${can && list.length < FMAX ? `<label class="drop" tabindex="0"><input type="file" multiple hidden><b>${busy ? 'Mengunggah…' : '+ Foto atau file'}</b><small>Ketuk untuk ambil foto atau pilih file, atau seret file ke sini. Maks ${FMAX} lampiran, 8 MB per file.</small></label>` : (list.length ? '' : '<small class="sb" style="color:var(--muted)">Belum ada lampiran.</small>')}`;
+    const dz = box.querySelector('.drop');
+    if (dz) { const inp = dz.querySelector('input'); inp.onchange = () => { const fs = [...inp.files]; inp.value = ''; up(fs); };
+      ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('on'); }));
+      ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('on'); }));
+      dz.addEventListener('drop', e => up([...e.dataTransfer.files])); }
+    box.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { b.disabled = true;
+      try { const r = await API('apiCapaFileDel', CP.id, item.id, slot, b.dataset.del); item[key] = r.list; draw(); } catch(e){ err(e.message || String(e)); b.disabled = false; } }); };
+  const up = async files => { if (busy || !files.length) return; busy = true; err(''); draw();
+    for (const f of files) { if (item[key].length >= FMAX) { err('Maksimal ' + FMAX + ' lampiran per bagian.'); break; }
+      try { const p = await prepFile(f); const r = await API('apiCapaUpload', CP.id, item.id, slot, p.name, p.mime, p.data, p.th); item[key] = r.list; draw(); }
+      catch(e){ err(e.message || String(e)); break; } }
+    busy = false; draw(); };
+  draw();
+}
+function openCapa(item, pre){
+  const all = ncList(), taken = new Set(CP.items.filter(c => !item || c.id !== item.id).flatMap(c => c.refs));
+  const mineRefs = new Set(item ? item.refs : pre), cand = all.filter(x => !taken.has(x.k) && (isAud() || mineRefs.has(x.k)));
+  const first = cand.find(x => mineRefs.has(x.k)), extra = mineRefs.size > 1 ? ` (+${mineRefs.size - 1} issue terkait)` : '';
+  const v = item || {issue: first ? (first.f || first.i.c) + extra : '', rec: '', prio: 'Medium', owner: '', target: plus14(), status: 'Open', pct: 0, end: '', result: '', comment: ''};
+  const aud = isAud(), fol = canFollowItem(CP.D, item), opt = (arr, cur) => arr.map(x => `<option ${x === cur ? 'selected' : ''}>${x}</option>`).join('');
+  $('#layer').innerHTML = `<div class="sheet" id="sheet"><div class="card" role="dialog" aria-label="Rekomendasi CAPA">
+    <h2>${item ? 'Rekomendasi #' + item.no : 'Rekomendasi baru'}</h2>
+    <div class="f"><label for="cpIssue">Ringkasan issue</label><textarea class="in" id="cpIssue" rows="2" maxlength="2000" ${aud ? '' : 'readonly'}>${esc(v.issue)}</textarea></div>
+    <div class="f"><label for="cpRec">Rekomendasi auditor</label><textarea class="in" id="cpRec" rows="3" maxlength="4000" placeholder="Tindakan yang harus dilakukan cabang" ${aud ? '' : 'readonly'}>${esc(v.rec)}</textarea></div>
+    <div class="fgrid">
+      <div class="f"><label for="cpPrio">Prioritas</label><select class="in" id="cpPrio" ${aud ? '' : 'disabled'}>${opt(['High', 'Medium', 'Low'], v.prio)}</select></div>
+      <div class="f"><label for="cpTarget">Target selesai</label><input class="in" type="date" id="cpTarget" value="${esc(v.target)}" ${aud ? '' : 'readonly'}></div>
+      <div class="f full"><label for="cpOwner">PIC penanggung jawab action plan</label><input class="in" id="cpOwner" list="cpPeople" value="${esc(v.owner)}" maxlength="200" placeholder="Ketik nama PIC di cabang" autocomplete="off" ${aud ? '' : 'readonly'}>
+        <datalist id="cpPeople">${CP.people.map(p => `<option value="${esc(p.nama)}">${esc(p.email)}</option>`).join('')}</datalist>
+        ${aud ? '<small>Nama harus sama dengan sheet PENGGUNA. PIC langsung dikirimi email dan melihat tugasnya di menu CAPA.</small>' : ''}
+        ${item && item.owner ? `<small id="cpNotif" class="ntf">${item.picEmail ? (item.notif ? 'Notifikasi terkirim ' + tstamp(item.notif) + ' · ' + (item.seen ? 'sudah dibuka ' + tstamp(item.seen) : 'belum dibuka') : 'Belum ada notifikasi terkirim') : 'PIC belum terdaftar di sheet PENGGUNA, notifikasi belum terkirim'}</small>${aud && item.picEmail ? '<button class="btn ghost sm" id="cpRe" type="button">Kirim ulang notifikasi</button>' : ''}` : ''}</div></div>
+    <div class="f"><label>Issue yang dicakup rekomendasi ini</label><div class="isslist" id="cpRefs">${cand.map(x => `<label class="iss"><input type="checkbox" data-ref="${esc(x.k)}" ${mineRefs.has(x.k) ? 'checked' : ''} ${aud ? '' : 'disabled'}>
+      <span><b>${esc(x.p.label)} · #${x.i.n}</b><br>${esc(x.i.c)}${x.f ? `<br><q>${esc(x.f)}</q>` : ''}</span></label>`).join('')}</div></div>
+    <div class="err" id="cpErr" hidden></div>
+    ${aud ? `<div class="row"><button class="btn pri" id="cpSave" type="button">Simpan rekomendasi</button>${item ? '<button class="btn" id="cpDel" type="button">Hapus</button>' : ''}</div>` : ''}
+    ${item ? `<div class="f"><label>Foto / file kondisi sebelum</label><div id="fl-sebelum"></div></div>` : '<div class="sb" style="color:var(--muted)">Simpan rekomendasi dulu untuk menambah foto atau file lampiran.</div>'}
+    ${item ? `<hr style="border:0;border-top:1px solid var(--line);width:100%">
+    <h2 style="font-size:19px">Tindak lanjut cabang</h2>
+    <div class="fgrid">
+      <div class="f"><label for="cpSt">Status</label><select class="in" id="cpSt" ${fol ? '' : 'disabled'}>${opt(['Open', 'In Progress', 'Closed'], v.status)}</select></div>
+      <div class="f"><label for="cpPct">Progres</label><select class="in" id="cpPct" ${fol ? '' : 'disabled'}>${[25, 50, 75].map(p => `<option value="${p}" ${v.status === 'In Progress' && v.pct === p ? 'selected' : ''}>${p}%</option>`).join('')}</select></div>
+      <div class="f"><label for="cpEnd">Tanggal selesai</label><input class="in" type="date" id="cpEnd" value="${esc(v.end)}" ${fol ? '' : 'readonly'}></div></div>
+    <div class="f"><label for="cpRes">Hasil tindak lanjut</label><textarea class="in" id="cpRes" rows="3" maxlength="4000" placeholder="Apa yang sudah dilakukan cabang" ${fol ? '' : 'readonly'}>${esc(v.result)}</textarea></div>
+    <div class="f"><label>Foto / file kondisi sesudah</label><div id="fl-sesudah"></div></div>
+    <div class="f"><label for="cpCom">Komentar</label><textarea class="in" id="cpCom" rows="2" maxlength="2000" ${fol ? '' : 'readonly'}>${esc(v.comment)}</textarea></div>
+    ${fol ? '<div class="row"><button class="btn pri" id="cpFol" type="button">Simpan tindak lanjut</button></div>' : '<div class="err">Akun Anda belum terdaftar sebagai auditee cabang ini. Minta admin mengisi kolom cabang di sheet PENGGUNA.</div>'}` : ''}
+    <div class="row"><button class="btn" id="cpClose" type="button">Tutup</button></div></div></div>`;
+  const close = () => $('#layer').innerHTML = '';
+  $('#cpClose').onclick = close; $('#sheet').onclick = e => { if (e.target.id === 'sheet') close(); };
+  const err = m => { const e = $('#cpErr'); e.textContent = m; e.hidden = !m; };
+  const run = async (btn, fn, ok) => { err(''); btn.disabled = true;
+    try { const r = await fn(); CP.items = r.items; CP.others = r.others; CP.people = r.people || CP.people; close(); drawCapaDoc(); toast(r.notice || ok); } catch(e){ err(e.message || String(e)); btn.disabled = false; } };
+  if (item) { mountFiles(item, 'sebelum', aud, err); mountFiles(item, 'sesudah', fol, err); }
+  const re = $('#cpRe'); if (re) re.onclick = () => run(re, () => API('apiCapaNotify', CP.id, item.id), 'Notifikasi dikirim');
+  const sv = $('#cpSave'); if (sv) sv.onclick = () => run(sv, () => API('apiCapaSave', CP.id, {id: item && item.id, issue: $('#cpIssue').value, rec: $('#cpRec').value, prio: $('#cpPrio').value,
+    owner: $('#cpOwner').value, target: $('#cpTarget').value, refs: [...document.querySelectorAll('[data-ref]:checked')].map(b => b.dataset.ref)}), 'Rekomendasi tersimpan');
+  const dl = $('#cpDel'); if (dl) dl.onclick = () => { if (dl.dataset.sure) run(dl, () => API('apiCapaDelete', CP.id, item.id), 'Rekomendasi dihapus'); else { dl.dataset.sure = '1'; dl.textContent = 'Ya, hapus. Issue kembali ke daftar'; } };
+  const fl = $('#cpFol'); if (fl) { const sync = () => { $('#cpPct').disabled = $('#cpSt').value !== 'In Progress'; }; $('#cpSt').onchange = sync; sync();
+    fl.onclick = () => run(fl, () => API('apiCapaUpdate', CP.id, item.id, {status: $('#cpSt').value, pct: Number($('#cpPct').value), end: $('#cpEnd').value, result: $('#cpRes').value, comment: $('#cpCom').value}), 'Tindak lanjut tersimpan'); }
+}
+
 function vHelp(){
   $('#view').innerHTML = `<div class="ph"><div><h1>Bantuan</h1></div></div>
     <div class="card pad" style="display:flex;flex-direction:column;gap:10px;max-width:68ch">
@@ -419,13 +708,32 @@ function vHelp(){
 /* ---------- shell ---------- */
 let tT; function toast(m){ let el = $('.toast'); if (!el){ el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role','status'); document.body.appendChild(el); }
   el.textContent = m; el.hidden = false; clearTimeout(tT); tT = setTimeout(() => el.hidden = true, 3200); }
-function closeNav(){ $('#nav').classList.remove('open'); $('#scrim').classList.remove('open'); }
-function showUser(){ if (!S.user) return; $('#userEm').textContent = S.user.email;
-  $('#userAv').textContent = String(S.user.nama || S.user.email).split(/[\s.@]+/).filter(Boolean).slice(0,2).map(w => w[0].toUpperCase()).join(''); }
-$('#menuBtn').onclick = () => { $('#nav').classList.add('open'); $('#scrim').classList.add('open'); };
-$('#navClose').onclick = closeNav; $('#scrim').onclick = closeNav;
+function showUser(){ if (!S.user) return; $('#userEm').textContent = S.user.email; $('#userAv').textContent = initials(S.user);
+  const w = canWrite(); $('#fab').hidden = !w; $('#bnav').classList.toggle('nofab', !w); }
+function setBadges(){ const n = S.docs.filter(d => !isHist(d) && d.status !== 'final').length; // jumlah dokumen yang masih draft
+  ['#navBadge', '#bnBadge'].forEach(id => { const el = $(id); el.textContent = n; el.hidden = !n; });
+  API('apiCapaMine').then(m => capaBadge(m.length)).catch(() => {}); }
+function openAccount(){
+  if (!S.user) return toast('Data akun belum dimuat. Coba lagi sebentar.');
+  const role = {admin:'Admin', auditor:'Auditor'}[S.user.peran] || 'Hanya lihat';
+  $('#layer').innerHTML = `<div class="sheet" id="sheet"><div class="card" role="dialog" aria-label="Akun saya">
+    <div class="acc"><span class="av">${esc(initials(S.user))}</span><div style="min-width:0"><b>${esc(S.user.nama)}</b><small>${esc(S.user.email)}</small></div></div>
+    <div class="kv"><small>Peran</small><b>${role}</b></div>
+    ${canWrite() ? '' : '<div class="err">Akun ini belum terdaftar sebagai auditor. Minta admin menambahkan emailnya di sheet PENGGUNA.</div>'}
+    <div class="row"><button class="btn" id="accHelp" type="button">Bantuan</button><button class="btn pri" id="accClose" type="button">Tutup</button></div></div></div>`;
+  const close = () => $('#layer').innerHTML = '';
+  $('#accHelp').onclick = () => { close(); go('bantuan'); };
+  $('#accClose').onclick = close; $('#sheet').onclick = e => { if (e.target.id === 'sheet') close(); };
+}
+$('#fab').onclick = () => { if (!S.user) return toast('Data akun belum dimuat. Coba lagi sebentar.'); openNew(); };
+$('#userAv').onclick = openAccount; $('#bnAcc').onclick = openAccount;
+$('#bnSearch').onclick = () => { // buka kolom cari di halaman yang sedang tampil
+  const focusIt = () => { const el = $('#dq') || $('#sq'); if (el) { el.scrollIntoView({block:'center'}); el.focus(); } };
+  if (['dokumen','isi'].includes(S.view)) focusIt(); else { go('dokumen'); setTimeout(focusIt, 700); } };
+try { if (localStorage.getItem('mkt-nav-rail') === '1') $('#shell').classList.add('rail'); } catch(e){}
+$('#navRail').onclick = () => { const on = $('#shell').classList.toggle('rail'); try { localStorage.setItem('mkt-nav-rail', on ? '1' : '0'); } catch(e){} };
 document.addEventListener('click', e => {
-  const a = e.target.closest('[data-go], .nav a[data-v]'); if (!a) return;
+  const a = e.target.closest('[data-go], .nav a[data-v], .bnav a[data-v]'); if (!a) return;
   e.preventDefault(); const v = a.dataset.go || a.dataset.v;
   if (v === 'layanan') refreshDoc();
   go(v);
