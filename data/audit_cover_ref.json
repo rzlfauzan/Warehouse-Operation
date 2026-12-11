@@ -1,0 +1,548 @@
+{
+ "JKT": {
+  "periode": "Januari - Juni 2026",
+  "dept": "Warehouse & Multimode",
+  "kepJab": "Kepala Dept. Operasional",
+  "kepNama": "Zulkifly, Ivan Darmawangsa",
+  "bhNama": "Ari Tirta Himawan",
+  "pic": "",
+  "sop": [
+   {
+    "no": "SOP-OPS-002",
+    "judul": "Operasional Distribution Center",
+    "sheet": "DC",
+    "rev": "R.03",
+    "tgl": "17-Nov-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-003",
+    "judul": "Operasional Ekspor",
+    "sheet": "EXPORT",
+    "rev": "R.02",
+    "tgl": "03-Nov-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-004",
+    "judul": "Operasional Impor",
+    "sheet": "IMPORT",
+    "rev": "R.02",
+    "tgl": "07-Jul-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-005",
+    "judul": "Penarikan & Pemeriksaan Empty Container dari Depo",
+    "sheet": "EXPORT",
+    "rev": "R.00",
+    "tgl": "11-Mar-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-006",
+    "judul": "Perhitungan Stock di Gudang (Cycle Count & Stock Opname)",
+    "sheet": "DC / EXPORT / IMPORT",
+    "rev": "R.01",
+    "tgl": "08-Agu-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-007",
+    "judul": "Area Terbatas Gudang",
+    "sheet": "SEMUA DEPT",
+    "rev": "R.00",
+    "tgl": "18-Mar-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-008",
+    "judul": "Penanganan Ketidaksesuaian Barang",
+    "sheet": "SEMUA DEPT",
+    "rev": "R.00",
+    "tgl": "07-Jul-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-CY-001",
+    "judul": "Operasional Container Yard",
+    "sheet": "CY HANDLING",
+    "rev": "R.00",
+    "tgl": "01-Jul-2019",
+    "ya": false
+   },
+   {
+    "no": "SOP-TRA-OPS-001",
+    "judul": "Penyiapan Armada",
+    "sheet": "MULTIMODE",
+    "rev": "R.02",
+    "tgl": "18-Feb-2026",
+    "ya": true
+   },
+   {
+    "no": "SOP-TRA-OPS-002",
+    "judul": "Pengiriman Barang",
+    "sheet": "MULTIMODE",
+    "rev": "R.02",
+    "tgl": "18-Feb-2026",
+    "ya": true
+   },
+   {
+    "no": "SOP-TRA-OPS-003",
+    "judul": "Pembersihan Kendaraan",
+    "sheet": "MULTIMODE",
+    "rev": "R.01",
+    "tgl": "18-Feb-2026",
+    "ya": true
+   },
+   {
+    "no": "SOP-TRA-OPS-004",
+    "judul": "Aturan Pengemudi Angkutan Barang",
+    "sheet": "MULTIMODE",
+    "rev": "R.00",
+    "tgl": "06-Feb-2024",
+    "ya": true
+   }
+  ]
+ },
+ "SUB": {
+  "periode": "Januari - Juni 2026",
+  "dept": "Operation",
+  "kepJab": "Kepala Dept. Operasional",
+  "kepNama": "Reza Pratama",
+  "bhNama": "Barsih",
+  "pic": "",
+  "sop": [
+   {
+    "no": "SOP-OPS-002",
+    "judul": "Operasional Distribution Center",
+    "sheet": "DC",
+    "rev": "R.03",
+    "tgl": "17-Nov-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-003",
+    "judul": "Operasional Ekspor",
+    "sheet": "EXPORT",
+    "rev": "R.02",
+    "tgl": "03-Nov-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-004",
+    "judul": "Operasional Impor",
+    "sheet": "IMPORT",
+    "rev": "R.02",
+    "tgl": "07-Jul-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-005",
+    "judul": "Penarikan & Pemeriksaan Empty Container dari Depo",
+    "sheet": "EXPORT",
+    "rev": "R.00",
+    "tgl": "11-Mar-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-006",
+    "judul": "Perhitungan Stock di Gudang (Cycle Count & Stock Opname)",
+    "sheet": "DC / EXPORT / IMPORT",
+    "rev": "R.01",
+    "tgl": "08-Agu-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-007",
+    "judul": "Area Terbatas Gudang",
+    "sheet": "SEMUA DEPT",
+    "rev": "R.00",
+    "tgl": "18-Mar-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-008",
+    "judul": "Penanganan Ketidaksesuaian Barang",
+    "sheet": "SEMUA DEPT",
+    "rev": "R.00",
+    "tgl": "07-Jul-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-CY-001",
+    "judul": "Operasional Container Yard",
+    "sheet": "CY HANDLING",
+    "rev": "R.00",
+    "tgl": "01-Jul-2019",
+    "ya": false
+   },
+   {
+    "no": "SOP-TRA-OPS-001",
+    "judul": "Penyiapan Armada",
+    "sheet": "MULTIMODE",
+    "rev": "R.02",
+    "tgl": "18-Feb-2026",
+    "ya": true
+   },
+   {
+    "no": "SOP-TRA-OPS-002",
+    "judul": "Pengiriman Barang",
+    "sheet": "MULTIMODE",
+    "rev": "R.02",
+    "tgl": "18-Feb-2026",
+    "ya": true
+   },
+   {
+    "no": "SOP-TRA-OPS-003",
+    "judul": "Pembersihan Kendaraan",
+    "sheet": "MULTIMODE",
+    "rev": "R.01",
+    "tgl": "18-Feb-2026",
+    "ya": true
+   },
+   {
+    "no": "SOP-TRA-OPS-004",
+    "judul": "Aturan Pengemudi Angkutan Barang",
+    "sheet": "MULTIMODE",
+    "rev": "R.00",
+    "tgl": "06-Feb-2024",
+    "ya": true
+   }
+  ]
+ },
+ "MKS": {
+  "periode": "Januari - Juni 2026",
+  "dept": "Operation",
+  "kepJab": "Operational Sect. Head",
+  "kepNama": "Arham Jailani",
+  "bhNama": "Wahyu Hermawan",
+  "pic": "Ismail Nurdin, Widyawati",
+  "sop": [
+   {
+    "no": "SOP-OPS-002",
+    "judul": "Operasional Distribution Center",
+    "sheet": "DC",
+    "rev": "R.03",
+    "tgl": "17-Nov-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-003",
+    "judul": "Operasional Ekspor",
+    "sheet": "EXPORT",
+    "rev": "R.02",
+    "tgl": "03-Nov-2025",
+    "ya": false
+   },
+   {
+    "no": "SOP-OPS-004",
+    "judul": "Operasional Impor",
+    "sheet": "IMPORT",
+    "rev": "R.02",
+    "tgl": "07-Jul-2025",
+    "ya": false
+   },
+   {
+    "no": "SOP-OPS-005",
+    "judul": "Penarikan & Pemeriksaan Empty Container dari Depo",
+    "sheet": "EXPORT",
+    "rev": "R.00",
+    "tgl": "11-Mar-2025",
+    "ya": false
+   },
+   {
+    "no": "SOP-OPS-006",
+    "judul": "Perhitungan Stock di Gudang (Cycle Count & Stock Opname)",
+    "sheet": "DC / EXPORT / IMPORT",
+    "rev": "R.01",
+    "tgl": "08-Agu-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-007",
+    "judul": "Area Terbatas Gudang",
+    "sheet": "SEMUA DEPT",
+    "rev": "R.00",
+    "tgl": "18-Mar-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-008",
+    "judul": "Penanganan Ketidaksesuaian Barang",
+    "sheet": "SEMUA DEPT",
+    "rev": "R.00",
+    "tgl": "07-Jul-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-CY-001",
+    "judul": "Operasional Container Yard",
+    "sheet": "CY HANDLING",
+    "rev": "R.00",
+    "tgl": "01-Jul-2019",
+    "ya": false
+   },
+   {
+    "no": "SOP-TRA-OPS-001",
+    "judul": "Penyiapan Armada",
+    "sheet": "MULTIMODE",
+    "rev": "R.02",
+    "tgl": "18-Feb-2026",
+    "ya": true
+   },
+   {
+    "no": "SOP-TRA-OPS-002",
+    "judul": "Pengiriman Barang",
+    "sheet": "MULTIMODE",
+    "rev": "R.02",
+    "tgl": "18-Feb-2026",
+    "ya": true
+   },
+   {
+    "no": "SOP-TRA-OPS-003",
+    "judul": "Pembersihan Kendaraan",
+    "sheet": "MULTIMODE",
+    "rev": "R.01",
+    "tgl": "18-Feb-2026",
+    "ya": true
+   },
+   {
+    "no": "SOP-TRA-OPS-004",
+    "judul": "Aturan Pengemudi Angkutan Barang",
+    "sheet": "MULTIMODE",
+    "rev": "R.00",
+    "tgl": "06-Feb-2024",
+    "ya": true
+   }
+  ]
+ },
+ "SRG": {
+  "periode": "Januari - Juni 2026",
+  "dept": "Operational Department",
+  "kepJab": "Kepala Dept. Operasional",
+  "kepNama": "Ismail Marzuki",
+  "bhNama": "Hadhrat Khalil",
+  "pic": "",
+  "sop": [
+   {
+    "no": "SOP-OPS-002",
+    "judul": "Operasional Distribution Center",
+    "sheet": "DC",
+    "rev": "R.03",
+    "tgl": "17-Nov-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-003",
+    "judul": "Operasional Ekspor",
+    "sheet": "EXPORT",
+    "rev": "R.02",
+    "tgl": "03-Nov-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-004",
+    "judul": "Operasional Impor",
+    "sheet": "IMPORT",
+    "rev": "R.02",
+    "tgl": "07-Jul-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-005",
+    "judul": "Penarikan & Pemeriksaan Empty Container dari Depo",
+    "sheet": "EXPORT",
+    "rev": "R.00",
+    "tgl": "11-Mar-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-006",
+    "judul": "Perhitungan Stock di Gudang (Cycle Count & Stock Opname)",
+    "sheet": "DC / EXPORT / IMPORT",
+    "rev": "R.01",
+    "tgl": "08-Agu-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-007",
+    "judul": "Area Terbatas Gudang",
+    "sheet": "SEMUA DEPT",
+    "rev": "R.00",
+    "tgl": "18-Mar-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-008",
+    "judul": "Penanganan Ketidaksesuaian Barang",
+    "sheet": "SEMUA DEPT",
+    "rev": "R.00",
+    "tgl": "07-Jul-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-CY-001",
+    "judul": "Operasional Container Yard",
+    "sheet": "CY HANDLING",
+    "rev": "R.00",
+    "tgl": "01-Jul-2019",
+    "ya": false
+   },
+   {
+    "no": "SOP-TRA-OPS-001",
+    "judul": "Penyiapan Armada",
+    "sheet": "MULTIMODE",
+    "rev": "R.02",
+    "tgl": "18-Feb-2026",
+    "ya": true
+   },
+   {
+    "no": "SOP-TRA-OPS-002",
+    "judul": "Pengiriman Barang",
+    "sheet": "MULTIMODE",
+    "rev": "R.02",
+    "tgl": "18-Feb-2026",
+    "ya": true
+   },
+   {
+    "no": "SOP-TRA-OPS-003",
+    "judul": "Pembersihan Kendaraan",
+    "sheet": "MULTIMODE",
+    "rev": "R.01",
+    "tgl": "18-Feb-2026",
+    "ya": false
+   },
+   {
+    "no": "SOP-TRA-OPS-004",
+    "judul": "Aturan Pengemudi Angkutan Barang",
+    "sheet": "MULTIMODE",
+    "rev": "R.00",
+    "tgl": "06-Feb-2024",
+    "ya": true
+   }
+  ]
+ },
+ "MDN": {
+  "periode": "Januari - Juni 2026",
+  "dept": "Operation",
+  "kepJab": "Kepala Dept. Operasional",
+  "kepNama": "Fahrain Riyandi",
+  "bhNama": "Muhammad Sadani",
+  "pic": "",
+  "sop": [
+   {
+    "no": "SOP-OPS-DC-002",
+    "judul": "Operasional Distribution Center Cabang Medan",
+    "sheet": "DC MEDAN",
+    "rev": "R.03",
+    "tgl": "21-Mei-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-EXP-003",
+    "judul": "Operasional Ekspor Cabang Medan",
+    "sheet": "EKSPOR MEDAN",
+    "rev": "R.01",
+    "tgl": "21-Sep-2024",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-IMP-004",
+    "judul": "Operasional Impor Cabang Medan",
+    "sheet": "IMPOR MEDAN",
+    "rev": "R.01",
+    "tgl": "21-Sep-2024",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-CY-001",
+    "judul": "Operasional Container Yard Cabang Medan",
+    "sheet": "CY HANDLING MEDAN",
+    "rev": "R.01",
+    "tgl": "20-Sep-2024",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-005",
+    "judul": "Area Terbatas Gudang Cabang Medan",
+    "sheet": "AREA TERBATAS MEDAN",
+    "rev": "R.01",
+    "tgl": "16-Apr-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-006",
+    "judul": "Pemusnahan Barang Non Obat & Alat Kesehatan",
+    "sheet": "PEMUSNAHAN BARANG",
+    "rev": "R.00",
+    "tgl": "22-Apr-2025",
+    "ya": false
+   },
+   {
+    "no": "SOP-OPS-BLW-JT-001",
+    "judul": "Operasional Jembatan Timbang",
+    "sheet": "JEMBATAN TIMBANG",
+    "rev": "R.00",
+    "tgl": "15-Apr-2024",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-007",
+    "judul": "Cargo Retur",
+    "sheet": "DC MEDAN",
+    "rev": "R.00",
+    "tgl": "22-Apr-2025",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-008",
+    "judul": "Lokasi Penyimpanan Mini DC",
+    "sheet": "DC MEDAN",
+    "rev": "R.00",
+    "tgl": "15-Apr-2024",
+    "ya": true
+   },
+   {
+    "no": "SOP-TRA-OPS-001",
+    "judul": "Penyiapan Armada",
+    "sheet": "MULTIMODE",
+    "rev": "R.02",
+    "tgl": "18-Feb-2026",
+    "ya": true
+   },
+   {
+    "no": "SOP-TRA-OPS-002",
+    "judul": "Pengiriman Barang",
+    "sheet": "MULTIMODE",
+    "rev": "R.02",
+    "tgl": "18-Feb-2026",
+    "ya": true
+   },
+   {
+    "no": "SOP-TRA-OPS-003",
+    "judul": "Pembersihan Kendaraan",
+    "sheet": "MULTIMODE",
+    "rev": "R.01",
+    "tgl": "18-Feb-2026",
+    "ya": true
+   },
+   {
+    "no": "SOP-TRA-OPS-004",
+    "judul": "Aturan Pengemudi Angkutan Barang",
+    "sheet": "MULTIMODE",
+    "rev": "R.00",
+    "tgl": "06-Feb-2024",
+    "ya": true
+   },
+   {
+    "no": "SOP-OPS-006",
+    "judul": "Perhitungan Stock di Gudang (Cycle Count & Stock Opname) - HO",
+    "sheet": "DC / EXPORT / IMPORT",
+    "rev": "R.01",
+    "tgl": "08-Agu-2025",
+    "ya": true
+   }
+  ]
+ }
+}

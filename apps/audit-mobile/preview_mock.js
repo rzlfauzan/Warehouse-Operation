@@ -30,12 +30,37 @@
     });
     save(); }
   const clone = o => JSON.parse(JSON.stringify(o));
+  const staff = [{nama: 'Auditor Contoh', email: user.email, peran: 'auditor', cabang: ''}, {nama: 'Arief Ega Pratama', email: 'arief@mkt.test', peran: 'auditor', cabang: ''},
+    {nama: 'M. Rizaldi Fauzan', email: 'rizaldi@mkt.test', peran: 'auditor', cabang: ''}, {nama: 'Budi Santoso', email: 'budi@mkt.test', peran: 'auditee', cabang: 'SRG'}];
+  const mem = d => { if (d.lead !== user.email && !(d.members || []).some(m => m.email === user.email)) throw new Error('Dokumen ' + d.no + ' hanya bisa diisi oleh lead auditor dan anggota auditor yang tercatat di cover.'); };
+  const cover = (f, cur) => { const rx = /^\d{4}-\d{2}-\d{2}$/; if (!rx.test(f.date || '')) throw new Error('Tanggal mulai audit belum diisi.'); const end = rx.test(f.end || '') ? f.end : f.date;
+    if (end < f.date) throw new Error('Tanggal selesai audit tidak boleh sebelum tanggal mulai.'); if (!String(f.kepNama || '').trim()) throw new Error('Nama kepala departemen belum diisi.');
+    if (!String(f.bhName || '').trim()) throw new Error('Nama Branch Head belum diisi.'); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(f.bhEmail || '').trim())) throw new Error('Email Branch Head belum benar. Email dipakai untuk notifikasi dan konfirmasi.');
+    if (!(f.sop || []).some(x => x.ya)) throw new Error('Pilih minimal satu SOP yang diaudit.');
+    const leadS = staff.find(s => s.email === (f.lead || user.email) && s.peran !== 'auditee'); if (!leadS) throw new Error('Lead auditor harus akun auditor aktif di sheet PENGGUNA.');
+    const cc = String(f.cc || '').split(/[\s,;]+/).filter(Boolean); cc.forEach(e => { if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Error('Email CC "' + e + '" belum benar.'); });
+    const members = (f.members || []).map(e => staff.find(s => s.email === e && s.peran !== 'auditee')).filter(Boolean).map(s => ({email: s.email, nama: s.nama}));
+    return {date: f.date, end, cc, lead: leadS, doc: {periode: f.periode || '', dept: f.dept || '', kepJab: f.kepJab || '', kepNama: f.kepNama.trim(), bhName: f.bhName.trim(), bhEmail: f.bhEmail.trim().toLowerCase(), pic: (f.sop || []).filter(x => x.ya && x.pic).map(x => x.pic).join(', '), note: f.note || '', members: members.filter(m => m.email !== leadS.email), sop: f.sop}}; };
   const find = id => { const d = db.docs.find(x => x.id === id); if (!d) throw new Error('Dokumen tidak ditemukan.'); return d; };
   const api = {
-    apiBootstrap: () => ({user, docs: db.docs.map(d => Object.assign(clone(d), {sum: sum(d)})), nextNo: 'FRM-OPS-001-' + String(db.next).padStart(4,'0')}),
+    apiBootstrap: () => ({user, staff, docs: db.docs.map(d => Object.assign(clone(d), {sum: sum(d)})), nextNo: 'FRM-OPS-001-' + String(db.next).padStart(4,'0')}),
     apiGetDoc: id => ({doc: clone(find(id)), ans: clone(db.res[id] || {})}),
-    apiCreateDoc: f => { if (!f.date) throw new Error('Tanggal audit belum diisi.'); const d = newDoc(f.site, f.date, f.partner, f.cy, f.full); save(); return api.apiGetDoc(d.id); },
-    apiSave: (id, list) => { const d = find(id); if (d.status === 'final') throw new Error('Dokumen ' + d.no + ' sudah dikunci.');
+    apiCreateDoc: f => { const c = cover(f); const d = newDoc(f.site, c.date, '', f.cy, f.full); Object.assign(d, c.doc, {lead: c.lead.email, leadName: c.lead.nama, conf: null, confBy: '', notifAt: Date.now(), cc: c.cc.join(',')}); d.date = c.date + (c.end !== c.date ? '/' + c.end : ''); save();
+      return Object.assign(api.apiGetDoc(d.id), {notice: 'Notifikasi dikirim ke Branch Head ' + c.doc.bhName + '. Menunggu konfirmasi.'}); },
+    apiUpdateCover: (id, f) => { const d = find(id); if (d.status === 'final') throw new Error('Dokumen sudah dikunci.'); if (d.lead !== user.email) throw new Error('Cover hanya bisa diubah oleh lead auditor atau admin.');
+      const c = cover(f, d), newBh = c.doc.bhEmail !== d.bhEmail; Object.assign(d, c.doc, {lead: c.lead.email, leadName: c.lead.nama, date: c.date + (c.end !== c.date ? '/' + c.end : '')}); if (newBh){ d.conf = null; d.confBy = ''; d.notifAt = Date.now(); } save();
+      return Object.assign(api.apiGetDoc(id), {notice: newBh ? 'Cover tersimpan. Notifikasi baru dikirim ke ' + d.bhName + '.' : ''}); },
+    apiConfirmDoc: id => { const d = find(id); if (!d.bhEmail || d.bhEmail.toLowerCase() !== user.email.toLowerCase()) throw new Error('Konfirmasi hanya bisa dilakukan oleh Branch Head yang tercatat di cover (' + (d.bhName || '-') + ').');
+      d.conf = Date.now(); d.confBy = user.email; save(); return api.apiGetDoc(id); },
+    apiSetPic: (id, part, nama) => { const d = find(id); mem(d); if (d.status === 'final') throw new Error('Dokumen sudah dikunci.'); d.picSvc = d.picSvc || {}; const v = String(nama || '').trim(); if (v) d.picSvc[part] = v; else delete d.picSvc[part]; save(); return {picSvc: clone(d.picSvc)}; },
+    apiSaveBA: (id, f) => { const d = find(id); mem(d); d.ba = {no: String(f.no || '').trim(), temuan: String(f.temuan || '').trim(), picOps: String(f.picOps || '').trim(), picHse: String(f.picHse || '').trim(), tgl: f.tgl || ''}; save(); return {ba: clone(d.ba)}; },
+    apiPreviewNotif: (f, id) => { const d = id ? find(id) : null, c = f ? cover(f, d) : null, src = f ? Object.assign({no: d ? d.no : 'FRM-OPS-001-' + String(db.next).padStart(4, '0'), site: f.site, date: c.date + (c.end !== c.date ? '/' + c.end : '')}, c.doc) : d;
+      const lead = f ? c.lead.nama : d.leadName, mem = f ? c.doc.members : d.members;
+      const html = '<p>Yth. ' + src.bhName + ',</p><p>Audit SOP Operasional dijadwalkan di cabang Anda.</p><p><b>No. formulir:</b> ' + src.no + '<br><b>Cabang:</b> ' + src.site + '<br><b>Tanggal audit:</b> ' + src.date + '<br><b>Tim auditor:</b> ' + [lead].concat(mem.map(m => m.nama)).join(', ') + '</p><p><b>SOP yang diaudit dan PIC auditee:</b></p><table>' + (src.sop || []).filter(x => x.ya).map(x => '<tr><td>' + x.no + '</td><td>' + x.judul + '</td><td>' + (x.pic || '-') + '</td></tr>').join('') + '</table><p>Sebagai Branch Head Anda <b>wajib mengonfirmasi</b> notifikasi ini.</p>';
+      const ccd = f ? (c.cc.length ? c.cc : [c.lead.email].concat(mem.map(m => m.email))) : (d.cc ? d.cc.split(',') : [d.lead].concat(mem.map(m => m.email)));
+      return {to: src.bhEmail, cc: ccd, subject: '[Audit SOP] Mohon konfirmasi jadwal audit ' + src.no + ' · ' + src.site, html}; },
+    apiResendConfirm: (id, cc) => { const d = find(id); d.cc = cc || ''; d.notifAt = Date.now(); save(); return Object.assign(api.apiGetDoc(id), {notice: 'Notifikasi dikirim ulang ke ' + d.bhName + '.'}); },
+    apiSave: (id, list) => { const d = find(id); mem(d); if (d.status === 'final') throw new Error('Dokumen ' + d.no + ' sudah dikunci.');
       list.forEach(x => { const r = (db.res[id][x.part] = db.res[id][x.part] || {}); const a = r[x.no] = r[x.no] || {};
         ['d','g','f','a','ph'].forEach(k => { if (k in x) a[k] = x[k]; }); a.t = Date.now(); a.by = user.email; });
       d.upd = Date.now(); save(); return {t: d.upd}; },

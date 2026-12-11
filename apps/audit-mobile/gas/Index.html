@@ -414,6 +414,60 @@ th{background:var(--soft)}
 .sheet .card select.in{padding-right:10px}
 @media (min-width:1024px){.bi,.fab{display:none}}
 @media (prefers-reduced-motion:reduce){.bnav{transition:none}}
+
+/* ===== rapikan header, footer, dan layout desktop ===== */
+:root{--hh:64px;--maxw:1240px;--padx:max(16px,calc((100vw - var(--maxw))/2))}
+.top{top:0;margin:0;z-index:40;height:calc(var(--hh) + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) var(--padx) 0;border-radius:0;
+  background:rgba(233,231,226,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:0;border-bottom:1px solid rgba(30,28,24,.08);box-shadow:none}
+.sub{top:calc(var(--hh) + env(safe-area-inset-top,0px));z-index:30}
+.shell{width:100%;max-width:var(--maxw);margin:0 auto}
+.nav{top:calc(var(--hh) + 16px + env(safe-area-inset-top,0px));margin:16px 0 24px 16px;max-height:calc(100vh - var(--hh) - 40px)}
+@media (min-width:1024px){
+  main{padding-block:28px 64px;padding-inline:32px}
+  .wrap{max-width:900px}
+  .shell{gap:8px}
+}
+.pfoot{margin-top:24px;padding-inline:var(--padx);border-top:1px solid rgba(30,28,24,.08)}
+@media (max-width:1023px){
+  .pfoot{padding-inline:16px}
+  body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(92px + env(safe-area-inset-bottom,0px));z-index:44;pointer-events:none;
+    background:linear-gradient(to top,var(--bg) 40%,rgba(233,231,226,0))}
+  body.focus::after{display:none}
+}
+.p-crit{background:var(--nc);color:#fff}
+.tbl tr.tot td{font-weight:700;background:var(--soft);border-top:1px solid var(--line2)}
+.tbl td small{display:block;color:var(--muted);font-weight:400;font-size:11px}
+.dhact{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.confbanner{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--pend-bg);border:0;flex-wrap:wrap}
+.sopr{align-items:flex-start}.sopr small{display:block;color:var(--muted);font-size:12px}
+.xbtn{margin-left:auto;border:0;background:transparent;font-size:20px;line-height:1;color:var(--muted);padding:0 6px}
+#covSet .f.full{grid-column:1/-1}
+.sopbox{display:flex;flex-direction:column;gap:6px;padding:4px 0 10px;border-top:1px solid var(--line)}
+.sopbox:first-child{border-top:0}
+.sopic{height:38px;font-size:13.5px;margin-left:32px;width:calc(100% - 32px)}
+.mailprev{width:100%;height:340px;border:1px solid var(--line2);border-radius:var(--rb);background:#fff}
+#layer2 .sheet{z-index:60}
+.picsvc{display:flex;flex-direction:column;gap:8px}.picsvc label{font-size:12.5px;font-weight:600}.picsvc small{color:var(--muted)}
+
+.baform{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}.baform .full{grid-column:1/-1}@media(max-width:640px){.baform{grid-template-columns:1fr}}
+.bawrap{overflow-x:auto}
+.badoc{background:#fff;color:#111;border:1px solid var(--line2);border-radius:var(--rb);padding:28px 32px;font:13.5px/1.55 Arial,Helvetica,sans-serif;max-width:820px;margin:0 auto}
+.badoc h2.batitle{text-align:center;font-size:16px;margin:0}.badoc .basub{text-align:center;margin-bottom:14px}
+.badoc h3{font-size:13.5px;margin:18px 0 6px;border-bottom:1px solid #999;padding-bottom:3px}
+.badoc p{margin:6px 0}.badoc .muted{color:#777}.badoc table{border-collapse:collapse;width:100%}
+.badoc .idt td{padding:2px 4px;vertical-align:top}.badoc .idt .k{width:150px}.badoc .idt .c{width:14px}
+.badoc .gt th,.badoc .gt td{border:1px solid #777;padding:4px 6px;text-align:center;font-size:12.5px}.badoc .gt th{background:#e8ecf2}.badoc .gt td.l{text-align:left}.badoc .gt tr.tot td{font-weight:700;background:#f3f5f8}
+.badoc .tm{margin:6px 0 6px 20px;padding:0}
+.badoc .sig{margin-top:10px;table-layout:fixed}.badoc .sig th,.badoc .sig td{text-align:center;padding:3px 6px;vertical-align:top}.badoc .sig .sp td{height:72px}
+@media print{
+  @page{size:A4;margin:16mm}
+  header.top,.nav,.bnav,.pfoot,.noprint,#layer,#layer2,.toast{display:none!important}
+  html,body{background:#fff!important}
+  main,#main,.shell,.wrap{margin:0!important;padding:0!important;max-width:none!important;width:auto!important;display:block!important}
+  .bawrap{overflow:visible}
+  .badoc{border:0;border-radius:0;padding:0;max-width:none;font-size:11.5pt}
+  .badoc h3,.badoc .sig,.badoc .gt tr{break-inside:avoid}
+}
 </style>
 </head>
 <body>

@@ -10,7 +10,9 @@ var FORM_PREFIX = 'FRM-OPS-001-';
 var FIRST_NO = 6; // 0001–0005 dipakai audit Agustus–September 2026
 var COLS = {
   DOKUMEN: ['id', 'no_formulir', 'cabang', 'tanggal', 'lead_email', 'lead_nama', 'pendamping', 'ikut_cy', 'ikut_full',
-            'status', 'dibuat', 'diubah', 'dikunci', 'dikunci_oleh'],
+            'status', 'dibuat', 'diubah', 'dikunci', 'dikunci_oleh',
+            'tanggal_akhir', 'periode', 'departemen', 'kepala_jabatan', 'kepala_nama', 'branch_nama', 'branch_email', 'pic_auditee', 'catatan',
+            'anggota', 'sop', 'konfirmasi_oleh', 'konfirmasi_waktu', 'notif_waktu', 'notif_cc', 'pic_layanan', 'berita_acara'],
   HASIL: ['key', 'doc_id', 'no_formulir', 'cabang', 'bagian', 'layanan', 'unit', 'tahap', 'no_langkah',
           'status_dokumen', 'status_lapangan', 'temuan', 'pelaksana_aktual', 'foto', 'diubah', 'diubah_oleh', 'foto_meta'],
   PENGGUNA: ['email', 'nama', 'peran', 'aktif', 'cabang'],
@@ -149,9 +151,25 @@ function mustWrite_(u) {
   if (u.peran !== 'admin' && u.peran !== 'auditor')
     throw new Error('Akun ' + u.email + ' belum terdaftar sebagai auditor. Minta admin menambahkan email ini di sheet PENGGUNA.');
 }
+function isMember_(u, doc) { // hanya lead auditor dan anggota auditor pada cover yang boleh mengisi dokumen
+  var e = String(u.email).toLowerCase();
+  return String(doc.lead || '').toLowerCase() === e || (doc.members || []).some(function (m) { return String(m.email).toLowerCase() === e; });
+}
+function mustEdit_(u, doc) {
+  mustWrite_(u);
+  if (!isMember_(u, doc)) throw new Error('Dokumen ' + doc.no + ' hanya bisa diisi oleh lead auditor dan anggota auditor yang tercatat di cover. Minta lead auditor menambahkan akun ' + u.email + '.');
+}
+function sendMail_(to, subject, html) {
+  try { MailApp.sendEmail({ to: to, name: APP_TITLE, subject: subject, htmlBody: html }); return true; } catch (e) { Logger.log('sendMail_: ' + e); return false; }
+}
+function esc_(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
 function docFromRow_(r) {
   var tgl = r.tanggal instanceof Date ? Utilities.formatDate(r.tanggal, 'Asia/Jakarta', 'yyyy-MM-dd') : String(r.tanggal);
+  var akhir = r.tanggal_akhir ? dstr_(r.tanggal_akhir) : '';
+  if (akhir && akhir !== tgl) tgl = tgl + '/' + akhir;
   return { id: String(r.id), no: r.no_formulir, site: r.cabang, date: tgl, lead: r.lead_email, leadName: r.lead_nama,
+    periode: r.periode || '', dept: r.departemen || '', kepJab: r.kepala_jabatan || '', kepNama: r.kepala_nama || '', bhName: r.branch_nama || '', bhEmail: String(r.branch_email || ''),
+    pic: r.pic_auditee || '', note: r.catatan || '', members: jlist_(r.anggota), sop: jlist_(r.sop), conf: ms_(r.konfirmasi_waktu), confBy: r.konfirmasi_oleh || '', notifAt: ms_(r.notif_waktu), cc: String(r.notif_cc || ''), picSvc: jobj_(r.pic_layanan), ba: jobj_(r.berita_acara),
     partner: r.pendamping, cy: r.ikut_cy === true || r.ikut_cy === 'TRUE', full: r.ikut_full === true || r.ikut_full === 'TRUE',
     status: r.status, created: ms_(r.dibuat), upd: ms_(r.diubah), locked: ms_(r.dikunci), lockedBy: r.dikunci_oleh, _row: r._row };
 }
@@ -211,30 +229,177 @@ function withLock_(fn) {
 function apiBootstrap() {
   var u = user_(), all = rows_('HASIL');
   var docs = rows_('DOKUMEN').map(docFromRow_).map(function (d) { d.sum = summarize_(d, answersOf_(d.id, all)); delete d._row; return d; });
-  return { user: u, docs: docs, nextNo: FORM_PREFIX + ('000' + (PropertiesService.getScriptProperties().getProperty('NEXT_NO') || FIRST_NO)).slice(-4) };
+  var staff = isAuditor_(u) ? rows_('PENGGUNA').filter(function (r) { return r.aktif === true || String(r.aktif).toUpperCase() === 'TRUE'; })
+    .map(function (r) { return { nama: String(r.nama || r.email), email: String(r.email), peran: String(r.peran || '').toLowerCase(), cabang: String(r.cabang || '') }; }) : [];
+  return { user: u, docs: docs, staff: staff, nextNo: FORM_PREFIX + ('000' + (PropertiesService.getScriptProperties().getProperty('NEXT_NO') || FIRST_NO)).slice(-4) };
 }
 function apiGetDoc(id) {
   user_(); var d = findDoc_(id); delete d._row;
   return { doc: d, ans: answersOf_(id) };
 }
+/** Rapikan isian cover dari form. Lempar error bila ada yang kurang. */
+function coverFields_(f, doc, me) {
+  var D = getData_(), out = {}, rx = /^\d{4}-\d{2}-\d{2}$/;
+  out.site = doc ? doc.site : String(f.site || '');
+  if (!D.sites.some(function (s) { return s.code === out.site; })) throw new Error('Cabang tidak dikenal.');
+  if (!rx.test(f.date || '')) throw new Error('Tanggal mulai audit belum diisi.');
+  out.date = f.date; out.end = rx.test(f.end || '') ? f.end : f.date;
+  if (out.end < out.date) throw new Error('Tanggal selesai audit tidak boleh sebelum tanggal mulai.');
+  var t = function (k, n) { return String(f[k] == null ? '' : f[k]).trim().slice(0, n || 200); };
+  out.periode = t('periode'); out.dept = t('dept'); out.kepJab = t('kepJab'); out.kepNama = t('kepNama'); out.note = t('note', 1000);
+  if (!out.kepNama) throw new Error('Nama kepala departemen belum diisi.');
+  out.bhName = t('bhName'); out.bhEmail = t('bhEmail').toLowerCase();
+  if (!out.bhName) throw new Error('Nama Branch Head belum diisi.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out.bhEmail)) throw new Error('Email Branch Head belum benar. Email dipakai untuk notifikasi dan konfirmasi.');
+  var okAud = {}, okNama = {}; rows_('PENGGUNA').forEach(function (r) {
+    var on = r.aktif === true || String(r.aktif).toUpperCase() === 'TRUE', pr = String(r.peran || '').toLowerCase();
+    if (on && (pr === 'auditor' || pr === 'admin')) okAud[String(r.email).toLowerCase()] = String(r.nama || r.email);
+  });
+  var lead = t('lead').toLowerCase() || (doc ? String(doc.lead).toLowerCase() : String(me.email).toLowerCase());
+  if (!okAud[lead]) throw new Error('Lead auditor harus akun auditor aktif di sheet PENGGUNA.');
+  out.leadEmail = lead; out.leadNama = okAud[lead];
+  var seen = {}; out.members = [];
+  (f.members || []).forEach(function (e) {
+    e = String(e || '').toLowerCase(); if (!okAud[e] || seen[e] || e === lead) return; seen[e] = 1; out.members.push({ email: e, nama: okAud[e] });
+  });
+  out.sop = (f.sop || []).slice(0, 40).map(function (x) {
+    return { no: String(x.no || '').trim().slice(0, 40), judul: String(x.judul || '').trim().slice(0, 200), sheet: String(x.sheet || '').trim().slice(0, 60),
+             rev: String(x.rev || '').trim().slice(0, 10), tgl: String(x.tgl || '').trim().slice(0, 20), ya: !!x.ya, extra: !!x.extra, pic: String(x.pic || '').trim().slice(0, 200) };
+  }).filter(function (x) { return x.no || x.judul; });
+  var pics = {}; out.pic = '';
+  out.sop.forEach(function (x) { if (x.ya && x.pic) x.pic.split(/\s*[,;]\s*/).forEach(function (n) { if (n && !pics[n.toLowerCase()]) { pics[n.toLowerCase()] = 1; out.pic += (out.pic ? ', ' : '') + n; } }); });
+  out.cc = []; var ccSeen = {};
+  String(f.cc || '').split(/[\s,;]+/).forEach(function (e) {
+    e = e.trim().toLowerCase(); if (!e || ccSeen[e]) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Error('Email CC "' + e + '" belum benar.');
+    ccSeen[e] = 1; out.cc.push(e);
+  });
+  if (out.cc.length > 10) throw new Error('CC maksimal 10 alamat.');
+  if (!out.sop.some(function (x) { return x.ya; })) throw new Error('Pilih minimal satu SOP yang diaudit.');
+  return out;
+}
+function idDate_(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); if (!m) return String(iso || '');
+  var BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  return Number(m[3]) + ' ' + BLN[Number(m[2]) - 1] + ' ' + m[1];
+}
+function fmtRange_(d) {
+  var a = String(d.date).split('/'), s = a[0], e = a[1] || '';
+  return e && e !== s ? idDate_(s) + ' s.d. ' + idDate_(e) : idDate_(s);
+}
+function notifHtml_(doc, lead, members) { // isi email ke Branch Head (dipakai pratinjau di aplikasi dan pengiriman)
+  var url = ScriptApp.getService().getUrl(), esc = esc_;
+  var sop = (doc.sop || []).filter(function (x) { return x.ya; }).map(function (x) {
+    return '<tr><td style="padding:4px 10px 4px 0">' + esc(x.no) + '</td><td style="padding:4px 0">' + esc(x.judul) + '</td></tr>';
+  }).join('');
+  var who = [lead].concat((members || []).map(function (m) { return m.nama; })).join(', ');
+  return { subject: '[Audit SOP] Mohon konfirmasi jadwal audit ' + doc.no + ' · ' + doc.site,
+    html: '<p>Yth. ' + esc(doc.bhName) + ',</p><p>Audit SOP Operasional dijadwalkan di cabang Anda.</p>' +
+    '<p><b>No. formulir:</b> ' + esc(doc.no) + '<br><b>Cabang:</b> ' + esc(doc.site) + '<br><b>Tanggal audit:</b> ' + esc(fmtRange_(doc)) + '<br><b>Periode dicakup:</b> ' + esc(doc.periode || '-') +
+    '<br><b>Departemen diaudit:</b> ' + esc(doc.dept || '-') + '<br><b>' + esc(doc.kepJab || 'Kepala departemen') + ':</b> ' + esc(doc.kepNama || '-') + '<br><b>Tim auditor:</b> ' + esc(who) + '</p>' +
+    (sop ? '<p><b>SOP yang diaudit:</b></p><table style="border-collapse:collapse;font-size:13px"><tr style="text-align:left;color:#555"><th style="padding:4px 10px 4px 0">No. SOP</th><th style="padding:4px 0">Judul</th></tr>' + sop + '</table>' : '') +
+    '<p>Sebagai Branch Head Anda <b>wajib mengonfirmasi</b> notifikasi ini. Buka aplikasi, menu Dokumen audit, lalu tekan tombol Konfirmasi pada dokumen ini. Audit baru bisa dikunci setelah Anda konfirmasi.</p>' +
+    (url ? '<p><a href="' + url + '">Buka ' + esc(APP_TITLE) + '</a></p>' : '') };
+}
+function notifyBranchHead_(doc, lead, members, cc) {
+  var m = notifHtml_(doc, lead, members), o = { to: doc.bhEmail, name: APP_TITLE, subject: m.subject, htmlBody: m.html };
+  if (cc && cc.length) o.cc = cc.join(',');
+  try { MailApp.sendEmail(o); return true; } catch (e) { Logger.log('notifyBranchHead_: ' + e); return false; }
+}
+function defaultCc_(doc, leadEmail, members) { // usulan CC: lead dan anggota auditor
+  var seen = {}, out = [], bh = String(doc.bhEmail || '').toLowerCase();
+  [leadEmail].concat((members || []).map(function (m) { return m.email; })).forEach(function (e) { e = String(e || '').toLowerCase(); if (e && e !== bh && !seen[e]) { seen[e] = 1; out.push(e); } });
+  return out;
+}
+/** Pratinjau email notifikasi sebelum dikirim. f = isian form (dokumen baru) atau null + docId (kirim ulang). */
+function apiPreviewNotif(f, docId) {
+  var u = user_(); mustWrite_(u);
+  if (docId && !f) {
+    var d0 = findDoc_(docId);
+    return { to: d0.bhEmail, cc: d0.cc ? d0.cc.split(',') : defaultCc_(d0, d0.lead, d0.members), subject: notifHtml_(d0, d0.leadName, d0.members).subject, html: notifHtml_(d0, d0.leadName, d0.members).html };
+  }
+  var cur = docId ? findDoc_(docId) : null, c = coverFields_(f, cur, u);
+  var pseudo = { no: cur ? cur.no : FORM_PREFIX + ('000' + (PropertiesService.getScriptProperties().getProperty('NEXT_NO') || FIRST_NO)).slice(-4), site: c.site, date: c.date + (c.end !== c.date ? '/' + c.end : ''),
+    periode: c.periode, dept: c.dept, kepJab: c.kepJab, kepNama: c.kepNama, bhName: c.bhName, bhEmail: c.bhEmail, sop: c.sop };
+  var m = notifHtml_(pseudo, c.leadNama, c.members);
+  return { to: c.bhEmail, cc: c.cc.length ? c.cc : defaultCc_(pseudo, c.leadEmail, c.members), subject: m.subject, html: m.html };
+}
 function apiCreateDoc(f) {
   var u = user_(); mustWrite_(u);
-  var D = getData_();
-  if (!D.sites.some(function (s) { return s.code === f.site; })) throw new Error('Cabang tidak dikenal.');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date || '')) throw new Error('Tanggal audit belum diisi.');
+  var c = coverFields_(f, null, u);
+  if (u.peran !== 'admin' && c.leadEmail !== u.email.toLowerCase() && !c.members.some(function (m) { return m.email === u.email.toLowerCase(); }))
+    throw new Error('Anda harus menjadi lead auditor atau anggota auditor pada dokumen yang Anda buat.');
   return withLock_(function () {
     var p = PropertiesService.getScriptProperties(), n = Number(p.getProperty('NEXT_NO') || FIRST_NO);
     var no = FORM_PREFIX + ('000' + n).slice(-4), id = Utilities.getUuid().slice(0, 8), now = new Date();
-    sheet_('DOKUMEN').appendRow([id, no, f.site, f.date, u.email, u.nama, String(f.partner || '').slice(0, 120), !!f.cy, !!f.full, 'draft', now, now, '', '']);
+    var rec = { id: id, no_formulir: no, cabang: c.site, tanggal: c.date, lead_email: c.leadEmail, lead_nama: c.leadNama, pendamping: c.members.map(function (m) { return m.nama; }).join(', '),
+      ikut_cy: !!f.cy, ikut_full: !!f.full, status: 'draft', dibuat: now, diubah: now, dikunci: '', dikunci_oleh: '', tanggal_akhir: c.end, periode: c.periode, departemen: c.dept,
+      kepala_jabatan: c.kepJab, kepala_nama: c.kepNama, branch_nama: c.bhName, branch_email: c.bhEmail, pic_auditee: c.pic, catatan: c.note,
+      anggota: JSON.stringify(c.members), sop: JSON.stringify(c.sop), konfirmasi_oleh: '', konfirmasi_waktu: '', notif_waktu: '', notif_cc: c.cc.join(',') };
+    sheet_('DOKUMEN').appendRow(COLS.DOKUMEN.map(function (k) { return rec[k]; }));
     p.setProperty('NEXT_NO', String(n + 1));
-    return apiGetDoc(id);
+    var doc = findDoc_(id), ok = notifyBranchHead_(doc, c.leadNama, c.members, c.cc);
+    if (ok) sheet_('DOKUMEN').getRange(doc._row, COLS.DOKUMEN.indexOf('notif_waktu') + 1).setValue(now);
+    var r = apiGetDoc(id);
+    r.notice = ok ? 'Notifikasi dikirim ke Branch Head ' + c.bhName + '. Menunggu konfirmasi.' : 'Dokumen dibuat, tetapi email ke Branch Head gagal terkirim. Gunakan tombol Kirim ulang di cover.';
+    return r;
   });
+}
+/** Ubah cover (lead auditor atau admin, selama dokumen belum dikunci). Ganti Branch Head = notifikasi dan konfirmasi diulang. */
+function apiUpdateCover(docId, f) {
+  var u = user_(); mustWrite_(u);
+  return withLock_(function () {
+    var doc = findDoc_(docId);
+    if (doc.status === 'final') throw new Error('Dokumen sudah dikunci.');
+    if (String(doc.lead).toLowerCase() !== u.email.toLowerCase() && u.peran !== 'admin') throw new Error('Cover hanya bisa diubah oleh lead auditor atau admin.');
+    var c = coverFields_(f, doc, u), sh = sheet_('DOKUMEN'), now = new Date();
+    var set = { lead_email: c.leadEmail, lead_nama: c.leadNama, tanggal: c.date, tanggal_akhir: c.end, periode: c.periode, departemen: c.dept, kepala_jabatan: c.kepJab, kepala_nama: c.kepNama, branch_nama: c.bhName, branch_email: c.bhEmail,
+      pic_auditee: c.pic, catatan: c.note, anggota: JSON.stringify(c.members), sop: JSON.stringify(c.sop), pendamping: c.members.map(function (m) { return m.nama; }).join(', '),
+      ikut_cy: !!f.cy, diubah: now };
+    var newBh = c.bhEmail.toLowerCase() !== String(doc.bhEmail).toLowerCase();
+    if (newBh) { set.konfirmasi_oleh = ''; set.konfirmasi_waktu = ''; }
+    Object.keys(set).forEach(function (k) { sh.getRange(doc._row, COLS.DOKUMEN.indexOf(k) + 1).setValue(set[k]); });
+    var notice = '';
+    if (newBh) {
+      var d2 = findDoc_(docId), ok = notifyBranchHead_(d2, d2.leadName, c.members, c.cc);
+      if (ok) { sh.getRange(doc._row, COLS.DOKUMEN.indexOf('notif_waktu') + 1).setValue(now); sh.getRange(doc._row, COLS.DOKUMEN.indexOf('notif_cc') + 1).setValue(c.cc.join(',')); }
+      notice = ok ? 'Cover tersimpan. Notifikasi baru dikirim ke ' + c.bhName + '.' : 'Cover tersimpan, tetapi email ke Branch Head gagal terkirim.';
+    }
+    var r = apiGetDoc(docId); r.notice = notice; return r;
+  });
+}
+/** Branch Head menekan Konfirmasi. Hanya akun dengan email yang sama dengan email Branch Head di cover. */
+function apiConfirmDoc(docId) {
+  var u = user_();
+  return withLock_(function () {
+    var doc = findDoc_(docId);
+    if (!doc.bhEmail || doc.bhEmail.toLowerCase() !== u.email.toLowerCase()) throw new Error('Konfirmasi hanya bisa dilakukan oleh Branch Head yang tercatat di cover (' + (doc.bhName || '-') + ').');
+    if (doc.conf) return apiGetDoc(docId);
+    var sh = sheet_('DOKUMEN'), now = new Date();
+    sh.getRange(doc._row, COLS.DOKUMEN.indexOf('konfirmasi_oleh') + 1).setValue(u.email);
+    sh.getRange(doc._row, COLS.DOKUMEN.indexOf('konfirmasi_waktu') + 1).setValue(now);
+    if (doc.lead) sendMail_(doc.lead, '[Audit SOP] Branch Head mengonfirmasi ' + doc.no + ' · ' + doc.site,
+      '<p>' + esc_(u.nama) + ' (Branch Head ' + esc_(doc.site) + ') telah mengonfirmasi jadwal audit <b>' + esc_(doc.no) + '</b> pada ' + Utilities.formatDate(now, 'Asia/Jakarta', 'd MMM yyyy HH:mm') + '.</p>');
+    return apiGetDoc(docId);
+  });
+}
+/** Kirim ulang notifikasi ke Branch Head (lead auditor atau admin). */
+function apiResendConfirm(docId, ccTxt) {
+  var u = user_(); mustWrite_(u);
+  var doc = findDoc_(docId);
+  if (String(doc.lead).toLowerCase() !== u.email.toLowerCase() && u.peran !== 'admin') throw new Error('Hanya lead auditor atau admin yang bisa mengirim ulang.');
+  if (!doc.bhEmail) throw new Error('Email Branch Head belum ada di cover.');
+  var cc = coverFields_({ site: doc.site, date: String(doc.date).split('/')[0], kepNama: doc.kepNama || 'x', bhName: doc.bhName, bhEmail: doc.bhEmail, sop: doc.sop.length ? doc.sop : [{ no: 'x', ya: true }], lead: doc.lead, cc: ccTxt }, doc, u).cc;
+  if (!notifyBranchHead_(doc, doc.leadName, doc.members, cc)) throw new Error('Email gagal terkirim. Cek izin email aplikasi.');
+  sheet_('DOKUMEN').getRange(doc._row, COLS.DOKUMEN.indexOf('notif_waktu') + 1).setValue(new Date());
+  sheet_('DOKUMEN').getRange(doc._row, COLS.DOKUMEN.indexOf('notif_cc') + 1).setValue(cc.join(','));
+  var r = apiGetDoc(docId); r.notice = 'Notifikasi dikirim ulang ke ' + doc.bhName + '.'; return r;
 }
 /** list: [{part, no, d, g, f, a, ph}] — hanya field yang dikirim yang diubah. */
 function apiSave(docId, list) {
   var u = user_(); mustWrite_(u);
   return withLock_(function () {
-    var doc = findDoc_(docId);
+    var doc = findDoc_(docId); mustEdit_(u, doc);
     if (doc.status === 'final') throw new Error('Dokumen ' + doc.no + ' sudah dikunci.');
     var sh = sheet_('HASIL'), last = sh.getLastRow(), now = new Date(), W = COLS.HASIL.length;
     var keys = last > 1 ? sh.getRange(2, 1, last - 1, 1).getValues().map(function (r) { return r[0]; }) : [];
@@ -263,7 +428,7 @@ function apiSave(docId, list) {
 }
 function apiUploadPhoto(docId, part, no, dataUrl, thumb) {
   var u = user_(); mustWrite_(u);
-  var doc = findDoc_(docId);
+  var doc = findDoc_(docId); mustEdit_(u, doc);
   if (doc.status === 'final') throw new Error('Dokumen sudah dikunci.');
   var root = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FOLDER_ID'));
   var it = root.getFoldersByName(doc.no), folder = it.hasNext() ? it.next() : root.createFolder(doc.no);
@@ -275,8 +440,9 @@ function apiUploadPhoto(docId, part, no, dataUrl, thumb) {
 function apiLock(docId) {
   var u = user_(); mustWrite_(u);
   return withLock_(function () {
-    var doc = findDoc_(docId);
+    var doc = findDoc_(docId); mustEdit_(u, doc);
     if (doc.status === 'final') return apiGetDoc(docId);
+    if (doc.bhEmail && !doc.conf) throw new Error('Belum bisa dikunci: Branch Head (' + doc.bhName + ') belum mengonfirmasi notifikasi audit.');
     var t = summarize_(doc, answersOf_(docId));
     var why = [];
     if (t.need) why.push(t.need + ' langkah NC belum ada temuan');
@@ -291,7 +457,7 @@ function apiLock(docId) {
 /** Simpan hasil dokumen sebagai JSON di Drive (untuk diarsipkan ke repo Warehouse-Operation). */
 function apiExport(docId) {
   var u = user_(); mustWrite_(u);
-  var doc = findDoc_(docId), ans = answersOf_(docId), out = [];
+  var doc = findDoc_(docId), ans = answersOf_(docId), out = []; mustEdit_(u, doc);
   partsOf_(doc).forEach(function (p) {
     itemsOf_(doc, p).forEach(function (i) {
       var a = (ans[p.key] || {})[i.n] || {};
@@ -351,6 +517,7 @@ function capaFromRow_(r) {
     ab: r.auditee_oleh || '', at: ms_(r.auditee_waktu), picEmail: String(r.pic_email || ''), notif: ms_(r.notif_waktu), seen: ms_(r.notif_dibaca),
     before: jlist_(r.sebelum), after: jlist_(r.sesudah), _row: r._row };
 }
+function jobj_(v) { try { var o = v ? JSON.parse(v) : {}; return o && typeof o === 'object' && !(o instanceof Array) ? o : {}; } catch (e) { return {}; } }
 function jlist_(v) { try { var a = v ? JSON.parse(v) : []; return a instanceof Array ? a : []; } catch (e) { return []; } }
 function capaSum_(items) {
   var s = { items: items.length, open: 0, prog: 0, closed: 0, issues: 0, pct: null }, sum = 0;
@@ -392,7 +559,7 @@ function apiCapaList(docId) {
 function apiCapaSave(docId, f) {
   var u = user_(); mustWrite_(u);
   return withLock_(function () {
-    var doc = findDoc_(docId);
+    var doc = findDoc_(docId); mustEdit_(u, doc);
     if (String(doc.id).indexOf('hist-') === 0) throw new Error('Dokumen arsip tidak memakai CAPA di aplikasi ini.');
     var nc = ncKeys_(doc), refs = (f.refs || []).filter(function (k) { return Object.prototype.hasOwnProperty.call(nc, k); });
     if (!refs.length) throw new Error('Pilih minimal satu issue NC untuk rekomendasi ini.');
@@ -435,6 +602,7 @@ function apiCapaSave(docId, f) {
 function apiCapaDelete(docId, id) {
   var u = user_(); mustWrite_(u);
   return withLock_(function () {
+    mustEdit_(u, findDoc_(docId));
     var r = rows_('CAPA').filter(function (x) { return String(x.doc_id) === String(docId) && String(x.id) === String(id); })[0];
     if (!r) throw new Error('Rekomendasi tidak ditemukan.');
     sheet_('CAPA').deleteRow(r._row);
@@ -461,7 +629,7 @@ function apiCapaUpdate(docId, id, f) { // diisi auditee (atau auditor): status, 
 function apiCapaNotify(docId, id) {
   var u = user_(); mustWrite_(u);
   return withLock_(function () {
-    var doc = findDoc_(docId), r = rows_('CAPA').filter(function (x) { return String(x.doc_id) === String(docId) && String(x.id) === String(id); })[0];
+    var doc = findDoc_(docId); mustEdit_(u, doc); var r = rows_('CAPA').filter(function (x) { return String(x.doc_id) === String(docId) && String(x.id) === String(id); })[0];
     if (!r) throw new Error('Rekomendasi tidak ditemukan.');
     var pic = resolvePic_(r.pic_email || r.owner);
     if (!pic) throw new Error('PIC belum terdaftar di sheet PENGGUNA. Isi nama PIC sesuai sheet PENGGUNA lalu simpan.');
@@ -475,7 +643,7 @@ function apiCapaNotify(docId, id) {
 /* ---- lampiran CAPA: foto atau file, slot "sebelum" (auditor) dan "sesudah" (PIC/auditee/auditor) ---- */
 var CAPA_MAXFILES = 5, CAPA_MAXBYTES = 8 * 1024 * 1024;
 function slotCol_(slot) { if (slot !== 'sebelum' && slot !== 'sesudah') throw new Error('Slot lampiran tidak dikenal.'); return slot; }
-function slotAllowed_(u, doc, c, slot) { return slot === 'sebelum' ? isAuditor_(u) : (isAuditor_(u) || canFollow_(u, doc, c)); }
+function slotAllowed_(u, doc, c, slot) { return slot === 'sebelum' ? (isAuditor_(u) && isMember_(u, doc)) : (isAuditor_(u) || canFollow_(u, doc, c)); }
 function apiCapaUpload(docId, id, slot, name, mime, dataUrl, thumb) {
   var u = user_(); slotCol_(slot);
   return withLock_(function () {
@@ -505,5 +673,33 @@ function apiCapaFileDel(docId, id, slot, fileId) {
     var list = jlist_(r[slot]).filter(function (q) { if (q.id !== fileId) return true; try { DriveApp.getFileById(q.id).setTrashed(true); } catch (e) {} return false; });
     sheet_('CAPA').getRange(r._row, COLS.CAPA.indexOf(slot) + 1).setValue(JSON.stringify(list));
     return { list: list };
+  });
+}
+
+/** PIC auditee per service (diisi auditor di dalam dokumen saat membuka service). */
+function apiSetPic(docId, part, nama) {
+  var u = user_(); mustWrite_(u);
+  return withLock_(function () {
+    var doc = findDoc_(docId); mustEdit_(u, doc);
+    if (doc.status === 'final') throw new Error('Dokumen sudah dikunci.');
+    if (!partsOf_(doc).some(function (p) { return p.key === part; })) throw new Error('Service tidak dikenal.');
+    var m = doc.picSvc || {}, v = String(nama || '').trim().slice(0, 200);
+    if (v) m[part] = v; else delete m[part];
+    sheet_('DOKUMEN').getRange(doc._row, COLS.DOKUMEN.indexOf('pic_layanan') + 1).setValue(JSON.stringify(m));
+    return { picSvc: m };
+  });
+}
+
+/** Berita Acara: isian manual (nomor, temuan utama, penandatangan). Sisanya dihitung di aplikasi dari cover, ringkasan, dan CAPA. */
+function apiSaveBA(docId, f) {
+  var u = user_(); mustWrite_(u);
+  return withLock_(function () {
+    var doc = findDoc_(docId); mustEdit_(u, doc);
+    f = f || {};
+    var cl = function (v, n) { return String(v == null ? '' : v).replace(/\r/g, '').trim().slice(0, n); };
+    var ba = { no: cl(f.no, 60), temuan: cl(f.temuan, 4000), picOps: cl(f.picOps, 120), picHse: cl(f.picHse, 120), tgl: cl(f.tgl, 10) };
+    if (ba.tgl && !/^\d{4}-\d{2}-\d{2}$/.test(ba.tgl)) throw new Error('Tanggal penandatanganan belum benar.');
+    sheet_('DOKUMEN').getRange(doc._row, COLS.DOKUMEN.indexOf('berita_acara') + 1).setValue(JSON.stringify(ba));
+    return { ba: ba };
   });
 }
