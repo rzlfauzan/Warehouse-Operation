@@ -1,0 +1,5119 @@
+{
+ "_note": "Bangun data/audit_extra_v1.json: layanan tambahan form audit HP yang belum ada di audit_dataset_v3.json.\n - MULTIMODE (55 langkah, hasil Jul-Sep 2026 per cabang) dari sheet MULTIMODE tiap file audit cabang\n - TIMBANG (Jembatan Timbang, hanya Medan, 9 langkah) dari file audit Medan\n - MONITORING (Sistem Monitoring): satu langkah per sel penanda di sheet 'Matrix Implementasi Sistem - Per Customer'\n   (file 'Warehouse Operation // Monitoring Implementasi KPI & Sistem - Operational Cabang'), tanpa hasil arsip per langkah.\nDibaca dari Google Sheets pada 2026-12-11. Jalankan: python3 scripts/make_extra_sheets.py",
+ "multimode": {
+  "sections": [
+   {
+    "id": "M1",
+    "name": "Penyiapan armada: penerimaan order dan validasi",
+    "sop": "SOP-TRA-OPS-001 §6.1 langkah 1-4",
+    "opt": false
+   },
+   {
+    "id": "M2",
+    "name": "Penyiapan armada: ketersediaan dan penugasan armada",
+    "sop": "SOP-TRA-OPS-001 §6.1 langkah 5-8",
+    "opt": false
+   },
+   {
+    "id": "M3",
+    "name": "Penyiapan armada: Journey Management Plan dan pemeriksaan kendaraan",
+    "sop": "SOP-TRA-OPS-001 §6.1 langkah 9-12",
+    "opt": false
+   },
+   {
+    "id": "M4",
+    "name": "Penyiapan armada: uang jalan dan pemberian instruksi",
+    "sop": "SOP-TRA-OPS-001 §6.1 langkah 13-16",
+    "opt": false
+   },
+   {
+    "id": "M5",
+    "name": "Pembersihan kendaraan: pra pengiriman",
+    "sop": "SOP-TRA-OPS-003 §6.1 langkah 1-3",
+    "opt": false
+   },
+   {
+    "id": "M6",
+    "name": "Pembersihan kendaraan: pasca pengiriman",
+    "sop": "SOP-TRA-OPS-003 §6.1 langkah 5-6",
+    "opt": false
+   },
+   {
+    "id": "M7",
+    "name": "Pengiriman barang: pra keberangkatan dan perjalanan",
+    "sop": "SOP-TRA-OPS-002 §6.1 langkah 1-6",
+    "opt": false
+   },
+   {
+    "id": "M8",
+    "name": "Pengiriman barang: proses muat",
+    "sop": "SOP-TRA-OPS-002 §6.1 langkah 5-10",
+    "opt": false
+   },
+   {
+    "id": "M9",
+    "name": "Pengiriman barang: perjalanan ke tujuan dan bongkar",
+    "sop": "SOP-TRA-OPS-002 §6.1 langkah 11-15",
+    "opt": false
+   },
+   {
+    "id": "M10",
+    "name": "Pengiriman barang: serah terima dan pengembalian dokumen",
+    "sop": "SOP-TRA-OPS-002 §6.1 langkah 16-19",
+    "opt": false
+   },
+   {
+    "id": "M11",
+    "name": "Aturan pengemudi: kelayakan kendaraan dan pengangkutan barang",
+    "sop": "SOP-TRA-OPS-004 §7a-7b",
+    "opt": false
+   },
+   {
+    "id": "M12",
+    "name": "Aturan pengemudi: pemeriksaan harian dan waktu mengemudi",
+    "sop": "SOP-TRA-OPS-004 §7c-7d",
+    "opt": false
+   },
+   {
+    "id": "M13",
+    "name": "Aturan pengemudi: keselamatan dan disiplin berkendara",
+    "sop": "SOP-TRA-OPS-004 §7e-7f",
+    "opt": false
+   },
+   {
+    "id": "M14",
+    "name": "Aturan pengemudi: APD dan penanganan kerusakan di jalan",
+    "sop": "SOP-TRA-OPS-004 §7g-7h",
+    "opt": false
+   }
+  ],
+  "items": [
+   {
+    "n": 1,
+    "s": "M1",
+    "k": "DOC",
+    "c": "Pelanggan menyampaikan kebutuhan kendaraan kepada Tim Sales MKT melalui email resmi.",
+    "a": "Admin/Sales",
+    "r": "SOP-OPS-008 6.1"
+   },
+   {
+    "n": 2,
+    "s": "M1",
+    "k": "SYS",
+    "c": "Tim Sales membuat Job Order (JO) kepada Tim Operasional melalui aplikasi SFMS sesuai SOP-NBP-SLS-005.",
+    "a": "Tim Sales",
+    "r": "SOP-OPS-008 6.1"
+   },
+   {
+    "n": 3,
+    "s": "M1",
+    "k": "OPS",
+    "c": "Tim Operasional melakukan validasi Job Order (JO) yang telah dirilis dari sistem.",
+    "a": "Tim Operasional",
+    "r": "SOP-OPS-008 6.1"
+   },
+   {
+    "n": 4,
+    "s": "M1",
+    "k": "OPS",
+    "c": "Jika JO tidak valid, Tim Operasional menginformasikan ketidaksesuaian kepada Tim Sales untuk perbaikan.",
+    "a": "Tim Operasional",
+    "r": "SOP-OPS-008 6.1"
+   },
+   {
+    "n": 5,
+    "s": "M2",
+    "k": "OPS",
+    "c": "Tim Operasional memeriksa ketersediaan armada (internal MKT atau vendor) sesuai kebutuhan/permintaan pelanggan.",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-001 6.1"
+   },
+   {
+    "n": 6,
+    "s": "M2",
+    "k": "OPS",
+    "c": "Jika armada tidak tersedia, Tim Operasional memberikan konfirmasi kepada Tim Sales.",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-001 6.1"
+   },
+   {
+    "n": 7,
+    "s": "M2",
+    "k": "COMP",
+    "c": "Apabila menggunakan armada vendor, vendor wajib terdaftar dalam Vendor Management System (VMS) dan memiliki rekomendasi Vendor High Risk (VHR) yang valid dari Corporate QHSE Samudera Indonesia.",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-001 6.1"
+   },
+   {
+    "n": 8,
+    "s": "M2",
+    "k": "DOC",
+    "c": "Tim Operasional membuat Work Order (WO) sebagai bukti penunjukan dan perintah kerja kepada vendor yang dipilih.",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-001 6.1"
+   },
+   {
+    "n": 9,
+    "s": "M3",
+    "k": "COMP",
+    "c": "Tim Operasional menyusun Journey Management Plan (JMP) bersama Tim QHSE mencakup: informasi kargo, rute, informasi armada, jadwal pengiriman, aturan K3L, road assessment, IBPR/JSEA, dan emergency plan.",
+    "a": "Tim Operasional & QHSE",
+    "r": "SOP-TRA-OPS-001 6.1"
+   },
+   {
+    "n": 10,
+    "s": "M3",
+    "k": "DOC",
+    "c": "Untuk armada vendor: JMP disusun dan dikirimkan ke MKT untuk direview; untuk armada internal: JMP disusun bersama Tim QHSE.",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-001 6.1"
+   },
+   {
+    "n": 11,
+    "s": "M3",
+    "k": "DOC",
+    "c": "Armada internal/vendor wajib diperiksa kelayakan, kebersihan, dan perlengkapan kendaraan menggunakan FRM-FAC-HSE-049 sebelum keberangkatan.",
+    "a": "Tim Operasional & Pengemudi",
+    "r": "SOP-TRA-OPS-001 6.1"
+   },
+   {
+    "n": 12,
+    "s": "M3",
+    "k": "COMP",
+    "c": "Jika armada tidak layak, pengemudi (internal) melengkapi persyaratan; operasional (vendor) menginformasikan ke vendor untuk perbaikan.",
+    "a": "Tim Operasional & Pengemudi",
+    "r": "SOP-TRA-OPS-001 6.1"
+   },
+   {
+    "n": 13,
+    "s": "M4",
+    "k": "OPS",
+    "c": "Setiap armada wajib dibersihkan terlebih dahulu mengacu pada SOP-TRA-OPS-003 Pembersihan Kendaraan sebelum digunakan.",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-001 6.1"
+   },
+   {
+    "n": 14,
+    "s": "M4",
+    "k": "SYS",
+    "c": "Tim Operasional melakukan entry data pada sistem untuk pencairan dana uang jalan sesuai tarif berdasarkan jenis kendaraan dan rute.",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-001 6.1"
+   },
+   {
+    "n": 15,
+    "s": "M4",
+    "k": "SYS",
+    "c": "Entry data dan persetujuan berjenjang dilakukan pada sistem bank MCM (Mandiri Cash Management) untuk transfer uang jalan ke rekening pengemudi.",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-001 6.1"
+   },
+   {
+    "n": 16,
+    "s": "M4",
+    "k": "DOC",
+    "c": "Instruksi/perintah jalan kepada pengemudi disertai dengan Surat Jalan (SJ) sebagai bukti pengiriman barang.",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-001 6.1"
+   },
+   {
+    "n": 17,
+    "s": "M5",
+    "k": "OPS",
+    "c": "Tim Operasional menyampaikan jadwal rencana pengiriman (jenis barang, tujuan, waktu, dan kebutuhan khusus) kepada Pengemudi sebelum pembersihan.",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-003 6.1"
+   },
+   {
+    "n": 18,
+    "s": "M5",
+    "k": "OPS",
+    "c": "Pengemudi melakukan pembersihan kendaraan dengan prosedur: Sapu/bilas → Deterjen → Bilas → Keringkan; jika terindikasi ada bahan najis, pencucian dilakukan sesuai ketentuan syariat Islam.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-003 6.1"
+   },
+   {
+    "n": 19,
+    "s": "M5",
+    "k": "COMP",
+    "c": "Setiap bahan yang digunakan untuk pembersihan kendaraan wajib ter-register/teridentifikasi memenuhi kriteria Sistem Jaminan Produk Halal (SJPH).",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-003 6.1"
+   },
+   {
+    "n": 20,
+    "s": "M5",
+    "k": "DOC",
+    "c": "Daftar periksa kebersihan kendaraan diisi dan dicatat dalam Logbook Pencucian Kendaraan (FRM-TRA-OPS-002) setiap kali pembersihan dilakukan.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-003 6.1"
+   },
+   {
+    "n": 21,
+    "s": "M5",
+    "k": "COMP",
+    "c": "Area pencucian kendaraan memenuhi aspek dampak lingkungan dengan mengelola limbah hasil pencucian.",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-003 6.1"
+   },
+   {
+    "n": 22,
+    "s": "M6",
+    "k": "OPS",
+    "c": "Setelah pengiriman selesai dan kendaraan kembali ke pool/garasi, pengemudi melakukan pembersihan kendaraan kembali sesuai prosedur yang sama.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-003 6.1"
+   },
+   {
+    "n": 23,
+    "s": "M6",
+    "k": "DOC",
+    "c": "Hasil pembersihan pasca pengiriman dicatat dalam Logbook Pencucian Kendaraan dan dilaporkan ke Tim Operasional.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-003 6.1"
+   },
+   {
+    "n": 24,
+    "s": "M7",
+    "k": "DOC",
+    "c": "Tim Operasional menginstruksikan/memerintahkan jalan kepada pengemudi disertai Surat Jalan (SJ) sebagai bukti pengiriman barang.",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-002 6.1"
+   },
+   {
+    "n": 25,
+    "s": "M7",
+    "k": "COMP",
+    "c": "Pengemudi memahami dan mematuhi semua aturan yang tercantum dalam Journey Management Plan (JMP) sebelum dan selama perjalanan.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-002 6.1"
+   },
+   {
+    "n": 26,
+    "s": "M7",
+    "k": "COMP",
+    "c": "Pengemudi mematuhi aturan keselamatan selama berkendara sesuai SOP-TRA-OPS-004 Aturan Pengemudi Angkutan Barang.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-002 6.1"
+   },
+   {
+    "n": 27,
+    "s": "M7",
+    "k": "OPS",
+    "c": "Tim Operasional memberikan update rutin posisi armada kepada Tim Sales selama perjalanan berlangsung.",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-002 6.1"
+   },
+   {
+    "n": 28,
+    "s": "M7",
+    "k": "DOC",
+    "c": "Pengemudi mendokumentasikan kedatangan armada di lokasi muat dengan foto berdate stamp.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-002 6.1"
+   },
+   {
+    "n": 29,
+    "s": "M8",
+    "k": "OPS",
+    "c": "Pelanggan melakukan pemeriksaan kondisi armada di lokasi muat; jika tidak layak, Tim Operasional/Vendor melengkapi kebutuhan kelayakan & perlengkapan kendaraan.",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-002 6.1"
+   },
+   {
+    "n": 30,
+    "s": "M8",
+    "k": "OPS",
+    "c": "Pengemudi mengawasi aktivitas muat dan menghitung jumlah barang berdasarkan Surat Jalan (SJ) dan/atau dokumen lainnya (DO, PO).",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-002 6.1"
+   },
+   {
+    "n": 31,
+    "s": "M8",
+    "k": "DOC",
+    "c": "Pengemudi mendokumentasikan, menerima, dan memvalidasi dokumen Surat Jalan dari Pelanggan setelah proses muat selesai.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-002 6.1"
+   },
+   {
+    "n": 32,
+    "s": "M8",
+    "k": "DOC",
+    "c": "Pengemudi memasang seal pada pintu armada; nomor seal didokumentasikan dan dilaporkan kepada Tim Operasional melalui foto.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-002 6.1"
+   },
+   {
+    "n": 33,
+    "s": "M9",
+    "k": "OPS",
+    "c": "Pengemudi memberikan update kedatangan armada di lokasi tujuan kepada Tim Operasional.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-002 6.1"
+   },
+   {
+    "n": 34,
+    "s": "M9",
+    "k": "OPS",
+    "c": "Pengemudi mengawasi kesesuaian aktivitas bongkar di lokasi tujuan berdasarkan Surat Jalan (SJ) dan/atau dokumen lainnya.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-002 6.1"
+   },
+   {
+    "n": 35,
+    "s": "M9",
+    "k": "COMP",
+    "c": "Apabila ditemukan ketidaksesuaian saat aktivitas bongkar, pengemudi segera melaporkan kondisi detail kepada Tim Operasional dan/atau Vendor.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-002 6.1"
+   },
+   {
+    "n": 36,
+    "s": "M9",
+    "k": "COMP",
+    "c": "Tim Operasional dan/atau Vendor melakukan penelusuran penyebab ketidaksesuaian dan membuat Berita Acara yang dikomunikasikan ke Tim Sales.",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-002 6.1"
+   },
+   {
+    "n": 37,
+    "s": "M10",
+    "k": "DOC",
+    "c": "Berita Acara Serah Terima Barang (BAST) ditandatangani oleh Tim Operasional, Pengemudi, dan Pelanggan.",
+    "a": "Tim Operasional & Pengemudi",
+    "r": "SOP-TRA-OPS-002 6.1"
+   },
+   {
+    "n": 38,
+    "s": "M10",
+    "k": "DOC",
+    "c": "Dokumen fisik (hardcopy) BAST dan dokumen lainnya diserahkan kepada Tim Operasional MKT.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-002 6.1"
+   },
+   {
+    "n": 39,
+    "s": "M10",
+    "k": "OPS",
+    "c": "Pengemudi kembali ke pool dan menyerahkan seluruh dokumen pengiriman kepada Tim Operasional.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-002 6.1"
+   },
+   {
+    "n": 40,
+    "s": "M10",
+    "k": "COMP",
+    "c": "Berita Acara Ketidaksesuaian (jika ada) disampaikan ke Tim QHSE untuk dibuatkan Laporan Tindakan Perbaikan dan Pencegahan.",
+    "a": "Tim Operasional & QHSE",
+    "r": "SOP-TRA-OPS-002 6.1"
+   },
+   {
+    "n": 41,
+    "s": "M11",
+    "k": "COMP",
+    "c": "Kendaraan yang digunakan memenuhi standar kelayakan dan peraturan perundangan yang berlaku; dilakukan pemeriksaan kelayakan secara rutin.",
+    "a": "Tim Operasional & Pengemudi",
+    "r": "SOP-TRA-OPS-004 7a"
+   },
+   {
+    "n": 42,
+    "s": "M11",
+    "k": "COMP",
+    "c": "Kendaraan dengan kerusakan pada sistem kemudi, sistem pengereman, atau sistem sabuk pengaman pengemudi dilarang dioperasikan (out of service).",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-004 7a"
+   },
+   {
+    "n": 43,
+    "s": "M11",
+    "k": "COMP",
+    "c": "Barang tidak diperkenankan memuat melebihi kapasitas sehingga pintu tidak dapat ditutup; barang di bak belakang diikat kuat agar tidak bergeser atau terlempar.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-004 7b"
+   },
+   {
+    "n": 44,
+    "s": "M11",
+    "k": "COMP",
+    "c": "Jenis kendaraan pengangkut sesuai dengan ukuran dan berat barang; kelebihan mutu/dimensi berkoordinasi dengan pihak terkait dan dilakukan pengawalan.",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-004 7b"
+   },
+   {
+    "n": 45,
+    "s": "M12",
+    "k": "DOC",
+    "c": "Pengemudi melakukan pemeriksaan harian kendaraan sebelum dioperasikan dan mencatat hasilnya dalam form pemeriksaan kendaraan.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-004 7c"
+   },
+   {
+    "n": 46,
+    "s": "M12",
+    "k": "COMP",
+    "c": "Waktu kerja pengemudi saat mengemudi maksimal 8 jam sehari dengan pengaturan waktu istirahat.",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-004 7d"
+   },
+   {
+    "n": 47,
+    "s": "M12",
+    "k": "COMP",
+    "c": "Pengemudi wajib beristirahat minimal 30 menit setelah mengemudi selama 4 jam berturut-turut.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-004 7d"
+   },
+   {
+    "n": 48,
+    "s": "M13",
+    "k": "COMP",
+    "c": "Pengemudi memiliki SIM yang sesuai dengan jenis kendaraan yang dikemudikan (SIM A/BI/BII/C/D sesuai ketentuan).",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-004 7e"
+   },
+   {
+    "n": 49,
+    "s": "M13",
+    "k": "COMP",
+    "c": "Pengemudi dilarang merokok di kabin, menggunakan handphone, mengonsumsi obat terlarang, atau alkohol saat mengemudi.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-004 7e"
+   },
+   {
+    "n": 50,
+    "s": "M13",
+    "k": "COMP",
+    "c": "Pengemudi mengikuti pelatihan keselamatan mengemudi dan mengimplementasikannya saat mengemudikan kendaraan (Berita Acara Pelatihan tersedia).",
+    "a": "Tim Operasional",
+    "r": "SOP-TRA-OPS-004 7e"
+   },
+   {
+    "n": 51,
+    "s": "M13",
+    "k": "COMP",
+    "c": "Pengemudi wajib menggunakan sabuk keselamatan, memperhatikan batas kecepatan, menjaga jarak aman, dan mematuhi rambu lalu lintas.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-004 7f"
+   },
+   {
+    "n": 52,
+    "s": "M13",
+    "k": "COMP",
+    "c": "Jika cuaca buruk mengurangi jarak pandang kurang dari 50 meter, pengemudi wajib menghentikan kendaraan.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-004 7f"
+   },
+   {
+    "n": 53,
+    "s": "M14",
+    "k": "COMP",
+    "c": "Pengemudi mematuhi aturan APD di lokasi bongkar/muat: helm keselamatan, rompi/seragam dengan reflektor, dan sepatu keselamatan.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-004 7g"
+   },
+   {
+    "n": 54,
+    "s": "M14",
+    "k": "COMP",
+    "c": "Apabila kendaraan rusak di jalan: parkir sempurna di tempat aman, nyalakan lampu hazard, pasang segitiga pengaman/traffic cone, ganjal roda dengan wheel chock.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-004 7h"
+   },
+   {
+    "n": 55,
+    "s": "M14",
+    "k": "COMP",
+    "c": "Kerusakan kendaraan di jalan dilaporkan kepada Operasional, Maintenance, dan QHSSE; kendaraan yang sudah diperbaiki dipastikan baik sebelum dioperasikan kembali.",
+    "a": "Pengemudi",
+    "r": "SOP-TRA-OPS-004 7h"
+   }
+  ],
+  "results": {
+   "JKT": [
+    {
+     "d": null,
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": "Validasi di Sistem SILOG untuk JO yang dikirimkan ke Tim Ops"
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": "Jika JO tidak valid maka diberikan kelonggaran H+1 setelah kegiatan untuk pembuatan atau revisi JO"
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "NC",
+     "f": "Unit Non Project / non ODOL tidak dilakukan VHR, diskusikan dengan HSE untuk meeting kendala Ops"
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": "JO: belum tuntas 100% sehingga tidak bisa dibuat WO"
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "NC",
+     "f": "Non Project belum ada JMP Local"
+    },
+    {
+     "d": null,
+     "g": "NC",
+     "f": "1. Dilakukan inspeksi online oleh tim Ops\n2. Memintakan P2H vendor jika ada\n3. Membuat Google Form yang diisi manual vendor"
+    },
+    {
+     "d": null,
+     "g": "NC",
+     "f": "Masih dilakukan untuk project Kimia Farma"
+    },
+    {
+     "d": null,
+     "g": "NC",
+     "f": "Khusus Fleet: diisi di logbook pembersihan armada"
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "NC",
+     "f": "Belum adanya BAST yang menjamin barang yang termuat sesuai jumlah dan Surat Jalan"
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": "Jika memakai armada MKT wajib pakai segel; vendor pihak ketiga perlu standarisasi segel"
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "NC",
+     "f": "Ketidaksesuaian belum disampaikan kepada tim QHSE"
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": null,
+     "g": "C",
+     "f": ""
+    }
+   ],
+   "SUB": [
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "ELNUSA: WA > shipment jalan sampai selesai > input Google Form > dapat BAPP > dapat Service Acceptance > Fin MKT Billing > E-Vendor upload invoice. DNX: ada email (Pickup Order). APM: via WA (SPK)"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": "JO dibuat di tanggal pickup"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Akun Reza, tapi yang input Dina. Tidak dilakukan validasi di tanggal kegiatan berjalan"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Tidak dilakukan validasi di tanggal kegiatan berjalan"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Keterbatasan vendor di Surabaya"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Belum dilakukan pembuatan WO di hari yang sama dengan kegiatan"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "JMP Own Truk sudah ada, JMP pakai vendor belum ada"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "JMP Own Truk sudah ada, JMP pakai vendor belum ada"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Tidak ada pembersihan"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Tidak ada pembersihan"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Tidak ada pembersihan"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Tidak ada pembersihan"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Tidak ada pembersihan"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Tidak ada pembersihan"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Belum ada BAST"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Belum ada BAST"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Belum ada rekap apabila terjadi ketidaksesuaian pengiriman barang"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    }
+   ],
+   "MKS": [
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": "Tim VM melakukan validasi JO di dalam SILOG"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": "Apabila tidak sesuai akan di-follow up langsung via WA Grup"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": "VM mencari nominasi vendor kemudian diinfokan kepada tim OPS untuk tindak lanjut"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": "Apabila tidak tersedia akan diinfokan ke tim Komersial via WAG"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": "VHR dilakukan sebelum pekerjaan untuk per JO"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Tidak dilakukan JMP untuk shipment rute dekat maupun jauh"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Tidak dilakukan JMP untuk shipment rute dekat maupun jauh"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": "Dilakukan saat VHR (H-1 sebelum kegiatan)"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NC",
+     "f": "Belum dilakukan pembersihan kering kepada kendaraan dan dicatat ke dalam logbook"
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": "Plotting uang jalan diberikan langsung untuk lumpsum pembelian solar"
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": "Tidak melalui MCM namun menggunakan BS Operasional"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NC",
+     "f": "Belum dilakukan pengelolaan Own Truk dengan baik"
+    },
+    {
+     "d": "NA",
+     "g": "NC",
+     "f": "Sudah dilakukan pembersihan basah namun pada area yang kurang tepat"
+    },
+    {
+     "d": "NA",
+     "g": "NC",
+     "f": "Sudah dilakukan pembersihan basah namun pada area yang kurang tepat"
+    },
+    {
+     "d": "NA",
+     "g": "NC",
+     "f": "Belum dilakukan pencatatan logbook untuk pembersihan kering maupun basah"
+    },
+    {
+     "d": "NA",
+     "g": "NC",
+     "f": "Area pencucian kendaraan belum memenuhi aspek lingkungan"
+    },
+    {
+     "d": "NA",
+     "g": "NC",
+     "f": "Setelah pekerjaan belum dilakukan pembersihan yang dilakukan di garasi"
+    },
+    {
+     "d": "NA",
+     "g": "NC",
+     "f": "Belum dilakukan pencatatan logbook untuk pembersihan kering maupun basah"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Tidak dilakukan pemeriksaan kondisi armada di lokasi muat"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Berita acara tidak dilaporkan kepada HSE apabila ada temuan"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Apabila kendaraan rusak, pengaturan penanganan dilakukan oleh vendor"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Apabila kendaraan rusak, pengaturan penanganan dilakukan oleh vendor"
+    }
+   ],
+   "SRG": [
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Order dari customer via WA maupun email. Rekomendasi: semua order dimintakan via email"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Sales tidak melakukan email order ke Tim Ops"
+    },
+    {
+     "d": "C",
+     "g": "NC",
+     "f": "JO dibuat setelah kegiatan dilakukan"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Sudah dilakukan namun bukan tim OPS yang melakukan validasi"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Form checklist kelayakan armada, JMP lokal, dan rekomendasi VHR belum dilakukan"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": "Sudah membuat WO tapi tidak dilakukan sesuai dengan tanggal kegiatan"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Belum melakukan JMP untuk kegiatan non WHS"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Belum melakukan JMP untuk kegiatan non WHS"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Belum melakukan pemeriksaan kelayakan armada sebelum pemuatan"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Belum melakukan pemeriksaan kelayakan armada sebelum pemuatan"
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": "Customer Seven Seas meminta tidak perlu ada surat jalan MKT. Rekomendasi: seven seas mengirim email ke MKT"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Belum melakukan JMP untuk kegiatan non WHS"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Belum melakukan JMP untuk kegiatan non WHS"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "NC",
+     "f": "Tidak dilakukan pemeriksaan sebelum kegiatan berjalan"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": "Wajib difoto: foto seal sebelum berangkat dan sebelum bongkar"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Tidak dilakukan pembuatan BAST"
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": "Tidak dilakukan pembuatan BAST"
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "NA",
+     "f": ""
+    }
+   ],
+   "MDN": [
+    {
+     "d": "C",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NA",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NC",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    }
+   ]
+  }
+ },
+ "timbang": {
+  "sections": [
+   {
+    "id": "J1",
+    "name": "Permintaan timbang kontainer",
+    "sop": "SOP-OPS-BLW-JT-001 §6.1",
+    "opt": false
+   },
+   {
+    "id": "J2",
+    "name": "Get in kontainer dan pembayaran",
+    "sop": "SOP-OPS-BLW-JT-001 §6.2",
+    "opt": false
+   },
+   {
+    "id": "J3",
+    "name": "Penimbangan kontainer",
+    "sop": "SOP-OPS-BLW-JT-001 §6.3",
+    "opt": false
+   }
+  ],
+  "items": [
+   {
+    "n": 1,
+    "s": "J1",
+    "k": "OPS",
+    "c": "Pelanggan menyampaikan pra informasi kebutuhan timbang container kepada AO melalui email dan pesan telepon.",
+    "a": "Pelanggan / AO",
+    "r": "SOP-OPS-BLW-JT-001 §6.1"
+   },
+   {
+    "n": 2,
+    "s": "J1",
+    "k": "SYS",
+    "c": "Pelanggan melapor kepada AO dengan menyerahkan bon pengantar yang berisi nomor container dan nomor seal; AO membuat WO, ACC surat jalan, dan memberi remark di WIMS.",
+    "a": "AO",
+    "r": "SOP-OPS-BLW-JT-001 §6.1"
+   },
+   {
+    "n": 3,
+    "s": "J1",
+    "k": "DOC",
+    "c": "Pelanggan melapor kepada gate officer dengan membawa bon pengantar yang sudah di-stampel AO beserta kwitansi pembayaran.",
+    "a": "Gate Officer",
+    "r": "SOP-OPS-BLW-JT-001 §6.1"
+   },
+   {
+    "n": 4,
+    "s": "J2",
+    "k": "SYS",
+    "c": "Gate Officer melakukan gate in container pada aplikasi WIMS; input activity type (weight), jenis container (full/empty), dan jenis pembayaran (KW atau ND) sesuai WO.",
+    "a": "Gate Officer",
+    "r": "SOP-OPS-BLW-JT-001 §6.2"
+   },
+   {
+    "n": 5,
+    "s": "J2",
+    "k": "DOC",
+    "c": "Jika jenis pembayaran ND (Nota Debet), Gate Officer memberikan tiket menuju timbangan kepada pelanggan.",
+    "a": "Gate Officer",
+    "r": "SOP-OPS-BLW-JT-001 §6.2"
+   },
+   {
+    "n": 6,
+    "s": "J2",
+    "k": "OPS",
+    "c": "Jika jenis pembayaran KW (Kwitansi), kasir melakukan pembayaran menggunakan EDC dan menyerahkan kwitansi pembayaran serta tiket timbang kepada pelanggan.",
+    "a": "Kasir",
+    "r": "SOP-OPS-BLW-JT-001 §6.2"
+   },
+   {
+    "n": 7,
+    "s": "J3",
+    "k": "DOC",
+    "c": "Pelanggan menyerahkan tiket timbangan dan kwitansi pembayaran (jika pembayaran KW) kepada scale officer.",
+    "a": "Scale Officer",
+    "r": "SOP-OPS-BLW-JT-001 §6.3"
+   },
+   {
+    "n": 8,
+    "s": "J3",
+    "k": "OPS",
+    "c": "Scale Officer melakukan penimbangan container empty/full dan menerbitkan struk timbang.",
+    "a": "Scale Officer",
+    "r": "SOP-OPS-BLW-JT-001 §6.3"
+   },
+   {
+    "n": 9,
+    "s": "J3",
+    "k": "DOC",
+    "c": "Scale Officer menyerahkan bon hasil penimbangan (struk timbang) kepada pelanggan.",
+    "a": "Scale Officer",
+    "r": "SOP-OPS-BLW-JT-001 §6.3"
+   }
+  ],
+  "results": {
+   "MDN": [
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "NA",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "NC",
+     "g": "C",
+     "f": ""
+    },
+    {
+     "d": "C",
+     "g": "C",
+     "f": ""
+    }
+   ]
+  }
+ },
+ "monitoring": {
+  "sections": [
+   {
+    "id": "S1",
+    "name": "Sistem Monitoring: LCL Export",
+    "sop": "WMS & WiMS",
+    "opt": false
+   },
+   {
+    "id": "S2",
+    "name": "Sistem Monitoring: LCL Import",
+    "sop": "WMS & WiMS",
+    "opt": false
+   },
+   {
+    "id": "S3",
+    "name": "Sistem Monitoring: FCL Handling",
+    "sop": "WMS & WiMS",
+    "opt": false
+   },
+   {
+    "id": "S4",
+    "name": "Sistem Monitoring: Distribution Center",
+    "sop": "WMS & WiMS",
+    "opt": false
+   },
+   {
+    "id": "S5",
+    "name": "Sistem Monitoring: CY Handling",
+    "sop": "WMS & WiMS",
+    "opt": false
+   }
+  ],
+  "items": {
+   "SRG": [
+    {
+     "n": 1,
+     "s": "S1",
+     "k": "SYS",
+     "c": "BINA GLOBAL TRANSPORT: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 2,
+     "s": "S1",
+     "k": "SYS",
+     "c": "BINA GLOBAL TRANSPORT: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 3,
+     "s": "S1",
+     "k": "SYS",
+     "c": "BINA GUNA KIMIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 4,
+     "s": "S1",
+     "k": "SYS",
+     "c": "BINA GUNA KIMIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 5,
+     "s": "S1",
+     "k": "SYS",
+     "c": "CENTURY DISTRIBUTION SYSTEMS INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 6,
+     "s": "S1",
+     "k": "SYS",
+     "c": "CENTURY DISTRIBUTION SYSTEMS INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 7,
+     "s": "S1",
+     "k": "SYS",
+     "c": "CNL LOGISTICS INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 8,
+     "s": "S1",
+     "k": "SYS",
+     "c": "CNL LOGISTICS INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 9,
+     "s": "S1",
+     "k": "SYS",
+     "c": "DGL EXPEDISI INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 10,
+     "s": "S1",
+     "k": "SYS",
+     "c": "DGL EXPEDISI INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 11,
+     "s": "S1",
+     "k": "SYS",
+     "c": "DSV TRANSPORT INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 12,
+     "s": "S1",
+     "k": "SYS",
+     "c": "DSV TRANSPORT INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 13,
+     "s": "S1",
+     "k": "SYS",
+     "c": "ECU WORLDWIDE INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 14,
+     "s": "S1",
+     "k": "SYS",
+     "c": "ECU WORLDWIDE INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 15,
+     "s": "S1",
+     "k": "SYS",
+     "c": "EFL GLOBAL INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 16,
+     "s": "S1",
+     "k": "SYS",
+     "c": "EFL GLOBAL INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 17,
+     "s": "S1",
+     "k": "SYS",
+     "c": "GEODIS FREIGHT FORWARDING INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 18,
+     "s": "S1",
+     "k": "SYS",
+     "c": "GEODIS FREIGHT FORWARDING INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 19,
+     "s": "S1",
+     "k": "SYS",
+     "c": "HONOUR LANE SHIPPING: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 20,
+     "s": "S1",
+     "k": "SYS",
+     "c": "HONOUR LANE SHIPPING: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 21,
+     "s": "S1",
+     "k": "SYS",
+     "c": "INDO NANSHIN EXPRESS: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 22,
+     "s": "S1",
+     "k": "SYS",
+     "c": "INDO NANSHIN EXPRESS: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 23,
+     "s": "S1",
+     "k": "SYS",
+     "c": "INTAN SEGARA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 24,
+     "s": "S1",
+     "k": "SYS",
+     "c": "INTAN SEGARA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 25,
+     "s": "S1",
+     "k": "SYS",
+     "c": "INTEGRA LINE INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 26,
+     "s": "S1",
+     "k": "SYS",
+     "c": "INTEGRA LINE INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 27,
+     "s": "S1",
+     "k": "SYS",
+     "c": "INTEGRAL MULIA CIPTA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 28,
+     "s": "S1",
+     "k": "SYS",
+     "c": "INTEGRAL MULIA CIPTA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 29,
+     "s": "S1",
+     "k": "SYS",
+     "c": "INTER ORIENT LOGISTICS: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 30,
+     "s": "S1",
+     "k": "SYS",
+     "c": "INTER ORIENT LOGISTICS: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 31,
+     "s": "S1",
+     "k": "SYS",
+     "c": "MACOLINE INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 32,
+     "s": "S1",
+     "k": "SYS",
+     "c": "MACOLINE INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 33,
+     "s": "S1",
+     "k": "SYS",
+     "c": "MANUPORT LOGISTICS INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 34,
+     "s": "S1",
+     "k": "SYS",
+     "c": "MANUPORT LOGISTICS INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 35,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PENANSHIN NUSANTARA JAYA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 36,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PENANSHIN NUSANTARA JAYA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 37,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT. YUSEN LOGISTICS INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 38,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT. YUSEN LOGISTICS INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 39,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.ASIA GROW LOGISTICS: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 40,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.ASIA GROW LOGISTICS: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 41,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.DHL GLOBAL FORWADING: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 42,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.DHL GLOBAL FORWADING: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 43,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.Expeditors Indonesia: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 44,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.Expeditors Indonesia: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 45,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.JAS WORLDWIDE INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 46,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.JAS WORLDWIDE INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 47,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.SHIPCO TRANSPORT INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 48,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.SHIPCO TRANSPORT INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 49,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.WELGROW INDOPERSADA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 50,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.WELGROW INDOPERSADA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 51,
+     "s": "S1",
+     "k": "SYS",
+     "c": "SCHENKER LOGISTICS INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 52,
+     "s": "S1",
+     "k": "SYS",
+     "c": "SCHENKER LOGISTICS INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 53,
+     "s": "S1",
+     "k": "SYS",
+     "c": "SEVEN SEAS LOGISTICS: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 54,
+     "s": "S1",
+     "k": "SYS",
+     "c": "SEVEN SEAS LOGISTICS: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 55,
+     "s": "S1",
+     "k": "SYS",
+     "c": "SPIL TOLL INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 56,
+     "s": "S1",
+     "k": "SYS",
+     "c": "SPIL TOLL INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 57,
+     "s": "S2",
+     "k": "SYS",
+     "c": "PT.SHIPCO TRANSPORT INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 58,
+     "s": "S4",
+     "k": "SYS",
+     "c": "AGRINDO: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 59,
+     "s": "S5",
+     "k": "SYS",
+     "c": "DEPOT HUB INDONESIA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 60,
+     "s": "S5",
+     "k": "SYS",
+     "c": "PT. TRANSPORTAMA JASATRANS LOGISTIK: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    }
+   ],
+   "SUB": [
+    {
+     "n": 1,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.Expeditors Indonesia: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 2,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.Expeditors Indonesia: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 3,
+     "s": "S1",
+     "k": "SYS",
+     "c": "ECU WORLDWIDE INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 4,
+     "s": "S1",
+     "k": "SYS",
+     "c": "ECU WORLDWIDE INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 5,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.SHIPCO TRANSPORT INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 6,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.SHIPCO TRANSPORT INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 7,
+     "s": "S1",
+     "k": "SYS",
+     "c": "DSV TRANSPORT INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 8,
+     "s": "S1",
+     "k": "SYS",
+     "c": "DSV TRANSPORT INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 9,
+     "s": "S1",
+     "k": "SYS",
+     "c": "DHL GLOBAL FORWARDING INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 10,
+     "s": "S1",
+     "k": "SYS",
+     "c": "DHL GLOBAL FORWARDING INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 11,
+     "s": "S1",
+     "k": "SYS",
+     "c": "CAMINO INDUSTRIAL INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 12,
+     "s": "S1",
+     "k": "SYS",
+     "c": "CAMINO INDUSTRIAL INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 13,
+     "s": "S2",
+     "k": "SYS",
+     "c": "ECU WORLDWIDE INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 14,
+     "s": "S2",
+     "k": "SYS",
+     "c": "PT.SHIPCO TRANSPORT INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 15,
+     "s": "S2",
+     "k": "SYS",
+     "c": "DSV TRANSPORT INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 16,
+     "s": "S4",
+     "k": "SYS",
+     "c": "HEMPEL INDONESIA: apakah WMS Customer digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 17,
+     "s": "S4",
+     "k": "SYS",
+     "c": "BAHANA ANDALAN PASTI: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 18,
+     "s": "S4",
+     "k": "SYS",
+     "c": "DNX INDONESIA: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    }
+   ],
+   "MKS": [
+    {
+     "n": 1,
+     "s": "S4",
+     "k": "SYS",
+     "c": "Agrindo: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 2,
+     "s": "S4",
+     "k": "SYS",
+     "c": "Anugrah Lubrindo Raya: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 3,
+     "s": "S4",
+     "k": "SYS",
+     "c": "Bahana Andalan Pasti: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 4,
+     "s": "S4",
+     "k": "SYS",
+     "c": "Bsa Logistic Indonesia: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 5,
+     "s": "S4",
+     "k": "SYS",
+     "c": "Continent Energy Indonesia: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 6,
+     "s": "S4",
+     "k": "SYS",
+     "c": "Makassar Jaya Samudera: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 7,
+     "s": "S4",
+     "k": "SYS",
+     "c": "Repsol: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 8,
+     "s": "S4",
+     "k": "SYS",
+     "c": "Robert Bosch: apakah WMS Customer digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 9,
+     "s": "S4",
+     "k": "SYS",
+     "c": "Samudera Pasific Maju: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 10,
+     "s": "S4",
+     "k": "SYS",
+     "c": "Sanyo Trading Indonesia: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 11,
+     "s": "S4",
+     "k": "SYS",
+     "c": "Yusen Logistics Interlink Indonesia, PT: apakah WMS Customer digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 12,
+     "s": "S4",
+     "k": "SYS",
+     "c": "Yossava: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    }
+   ],
+   "JKT": [
+    {
+     "n": 1,
+     "s": "S1",
+     "k": "SYS",
+     "c": "CEVA AIR OCEAN INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 2,
+     "s": "S1",
+     "k": "SYS",
+     "c": "CEVA AIR OCEAN INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 3,
+     "s": "S1",
+     "k": "SYS",
+     "c": "CRANE WORLDWIDE LOGISTICS INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 4,
+     "s": "S1",
+     "k": "SYS",
+     "c": "CRANE WORLDWIDE LOGISTICS INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 5,
+     "s": "S1",
+     "k": "SYS",
+     "c": "EFL GLOBAL INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 6,
+     "s": "S1",
+     "k": "SYS",
+     "c": "EFL GLOBAL INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 7,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT. ECU WORLDWIDE INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 8,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT. ECU WORLDWIDE INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 9,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT. YUSEN LOGISTICS: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 10,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT. YUSEN LOGISTICS: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 11,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.DSV TRANSPORT INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 12,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.DSV TRANSPORT INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 13,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.Expeditors Indonesia: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 14,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.Expeditors Indonesia: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 15,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.GEODIS FREIGHT FORWARDING INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 16,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.GEODIS FREIGHT FORWARDING INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 17,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.JAS WORLDWIDE INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 18,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.JAS WORLDWIDE INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 19,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.LOGWIN AIR AND OCEAN INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 20,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.LOGWIN AIR AND OCEAN INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 21,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.SHIPCO TRANSPORT INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 22,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.SHIPCO TRANSPORT INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 23,
+     "s": "S1",
+     "k": "SYS",
+     "c": "SCHENKER LOGISTICS INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 24,
+     "s": "S1",
+     "k": "SYS",
+     "c": "SCHENKER LOGISTICS INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 25,
+     "s": "S1",
+     "k": "SYS",
+     "c": "YTC LOGISTIK INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 26,
+     "s": "S1",
+     "k": "SYS",
+     "c": "YTC LOGISTIK INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 27,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.CEVA FREIGHT INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 28,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.CEVA FREIGHT INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 29,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT CLARE EKSPRES CARAKA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 30,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT CLARE EKSPRES CARAKA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 31,
+     "s": "S1",
+     "k": "SYS",
+     "c": "CNL LOGISTICS INDOINESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 32,
+     "s": "S1",
+     "k": "SYS",
+     "c": "CNL LOGISTICS INDOINESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 33,
+     "s": "S1",
+     "k": "SYS",
+     "c": "COMBI LOGISTICS INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 34,
+     "s": "S1",
+     "k": "SYS",
+     "c": "COMBI LOGISTICS INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 35,
+     "s": "S1",
+     "k": "SYS",
+     "c": "CAHAYA TEGUH EXPEDISI: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 36,
+     "s": "S1",
+     "k": "SYS",
+     "c": "CAHAYA TEGUH EXPEDISI: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 37,
+     "s": "S1",
+     "k": "SYS",
+     "c": "DACHSER INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 38,
+     "s": "S1",
+     "k": "SYS",
+     "c": "DACHSER INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 39,
+     "s": "S1",
+     "k": "SYS",
+     "c": "DGL EXPEDISI INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 40,
+     "s": "S1",
+     "k": "SYS",
+     "c": "DGL EXPEDISI INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 41,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.DHL GLOBAL FORWARDING INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 42,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.DHL GLOBAL FORWARDING INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 43,
+     "s": "S1",
+     "k": "SYS",
+     "c": "DTL GLOBAL FREIGHT INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 44,
+     "s": "S1",
+     "k": "SYS",
+     "c": "DTL GLOBAL FREIGHT INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 45,
+     "s": "S1",
+     "k": "SYS",
+     "c": "EUSU LOGISTICS INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 46,
+     "s": "S1",
+     "k": "SYS",
+     "c": "EUSU LOGISTICS INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 47,
+     "s": "S1",
+     "k": "SYS",
+     "c": "FUKUYAMA TRANSPORTING INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 48,
+     "s": "S1",
+     "k": "SYS",
+     "c": "FUKUYAMA TRANSPORTING INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 49,
+     "s": "S1",
+     "k": "SYS",
+     "c": "M+R FORWARDING INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 50,
+     "s": "S1",
+     "k": "SYS",
+     "c": "M+R FORWARDING INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 51,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.ORIENT STAR SHIPPING: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 52,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.ORIENT STAR SHIPPING: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 53,
+     "s": "S1",
+     "k": "SYS",
+     "c": "BAHARI EKA NUSANTARA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 54,
+     "s": "S1",
+     "k": "SYS",
+     "c": "BAHARI EKA NUSANTARA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 55,
+     "s": "S1",
+     "k": "SYS",
+     "c": "UNIQUE LOGISTICS INTERNATIONAL INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 56,
+     "s": "S1",
+     "k": "SYS",
+     "c": "UNIQUE LOGISTICS INTERNATIONAL INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 57,
+     "s": "S1",
+     "k": "SYS",
+     "c": "TAGAYA FLORINDO INTERNATIONAL: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 58,
+     "s": "S1",
+     "k": "SYS",
+     "c": "TAGAYA FLORINDO INTERNATIONAL: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 59,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.FIRSTINDO EXPRESS: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 60,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.FIRSTINDO EXPRESS: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 61,
+     "s": "S1",
+     "k": "SYS",
+     "c": "OKI DOKI INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 62,
+     "s": "S1",
+     "k": "SYS",
+     "c": "OKI DOKI INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 63,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.ON TIME EXPRESS: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 64,
+     "s": "S1",
+     "k": "SYS",
+     "c": "PT.ON TIME EXPRESS: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 65,
+     "s": "S1",
+     "k": "SYS",
+     "c": "SAVINO DEL BENE: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 66,
+     "s": "S1",
+     "k": "SYS",
+     "c": "SAVINO DEL BENE: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 67,
+     "s": "S1",
+     "k": "SYS",
+     "c": "BOLLORE LOGISTIC INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 68,
+     "s": "S1",
+     "k": "SYS",
+     "c": "BOLLORE LOGISTIC INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 69,
+     "s": "S2",
+     "k": "SYS",
+     "c": "AIRROWES GLOBAL LOGISTIK: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 70,
+     "s": "S2",
+     "k": "SYS",
+     "c": "CEVA AIR OCEAN INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 71,
+     "s": "S2",
+     "k": "SYS",
+     "c": "CRANE WORLDWIDE LOGISTICS INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 72,
+     "s": "S2",
+     "k": "SYS",
+     "c": "DAMAR ANGKASA SINERGI: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 73,
+     "s": "S2",
+     "k": "SYS",
+     "c": "EFL GLOBAL INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 74,
+     "s": "S2",
+     "k": "SYS",
+     "c": "PRIMANATA JASA PERSADA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 75,
+     "s": "S2",
+     "k": "SYS",
+     "c": "PT. ECU WORLDWIDE INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 76,
+     "s": "S2",
+     "k": "SYS",
+     "c": "PT. YUSEN LOGISTICS: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 77,
+     "s": "S2",
+     "k": "SYS",
+     "c": "PT.DSV TRANSPORT INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 78,
+     "s": "S2",
+     "k": "SYS",
+     "c": "PT.Expeditors Indonesia: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 79,
+     "s": "S2",
+     "k": "SYS",
+     "c": "PT.GEODIS FREIGHT FORWARDING INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 80,
+     "s": "S2",
+     "k": "SYS",
+     "c": "PT.JAS WORLDWIDE INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 81,
+     "s": "S2",
+     "k": "SYS",
+     "c": "PT.LOGWIN AIR AND OCEAN INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 82,
+     "s": "S2",
+     "k": "SYS",
+     "c": "PT.NYK LINE INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 83,
+     "s": "S2",
+     "k": "SYS",
+     "c": "PT.SHIPCO TRANSPORT INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 84,
+     "s": "S2",
+     "k": "SYS",
+     "c": "SCHENKER LOGISTICS INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 85,
+     "s": "S2",
+     "k": "SYS",
+     "c": "WORLD STAR SHIPPING: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 86,
+     "s": "S2",
+     "k": "SYS",
+     "c": "YTC LOGISTIK INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 87,
+     "s": "S2",
+     "k": "SYS",
+     "c": "PT.CEVA FREIGHT INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 88,
+     "s": "S2",
+     "k": "SYS",
+     "c": "DACHSER INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 89,
+     "s": "S2",
+     "k": "SYS",
+     "c": "EUSU LOGISTICS INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 90,
+     "s": "S2",
+     "k": "SYS",
+     "c": "FUKUYAMA TRANSPORTING INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 91,
+     "s": "S2",
+     "k": "SYS",
+     "c": "PT.FIRSTINDO EXPRESS: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 92,
+     "s": "S4",
+     "k": "SYS",
+     "c": "PT.SILKARGO INDONESIA: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 93,
+     "s": "S4",
+     "k": "SYS",
+     "c": "PT.DHL GLOBAL FORWARDING INDONESIA: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 94,
+     "s": "S4",
+     "k": "SYS",
+     "c": "BOLLORE LOGISTIC INDONESIA: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 95,
+     "s": "S4",
+     "k": "SYS",
+     "c": "AERO GLOBALINDO LOGISTIK: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 96,
+     "s": "S4",
+     "k": "SYS",
+     "c": "BAHARI CAHAYA RAYA INDONESIA: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 97,
+     "s": "S4",
+     "k": "SYS",
+     "c": "BARUTAMA: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 98,
+     "s": "S4",
+     "k": "SYS",
+     "c": "BEN LINE: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 99,
+     "s": "S4",
+     "k": "SYS",
+     "c": "IOL: apakah WMS Customer digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 100,
+     "s": "S4",
+     "k": "SYS",
+     "c": "JULONG LOGISTIC: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 101,
+     "s": "S4",
+     "k": "SYS",
+     "c": "MST: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 102,
+     "s": "S5",
+     "k": "SYS",
+     "c": "PT.LOGWIN AIR AND OCEAN INDONESIA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    }
+   ],
+   "MDN": [
+    {
+     "n": 1,
+     "s": "S1",
+     "k": "SYS",
+     "c": "BUANA MAS CITRA LESTARI: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 2,
+     "s": "S1",
+     "k": "SYS",
+     "c": "BUANA MAS CITRA LESTARI: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 3,
+     "s": "S1",
+     "k": "SYS",
+     "c": "VANGUARD LOGISTICS INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 4,
+     "s": "S1",
+     "k": "SYS",
+     "c": "VANGUARD LOGISTICS INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 5,
+     "s": "S1",
+     "k": "SYS",
+     "c": "ECU WORLDWIDE INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 6,
+     "s": "S1",
+     "k": "SYS",
+     "c": "ECU WORLDWIDE INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 7,
+     "s": "S1",
+     "k": "SYS",
+     "c": "MCL TRANS INDONESIA: apakah WiMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 8,
+     "s": "S1",
+     "k": "SYS",
+     "c": "MCL TRANS INDONESIA: apakah WMS digunakan untuk LCL Export?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 9,
+     "s": "S2",
+     "k": "SYS",
+     "c": "BUANA MAS CITRA LESTARI: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 10,
+     "s": "S2",
+     "k": "SYS",
+     "c": "VANGUARD LOGISTICS INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 11,
+     "s": "S2",
+     "k": "SYS",
+     "c": "ECU WORLDWIDE INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 12,
+     "s": "S2",
+     "k": "SYS",
+     "c": "DELI JAYA SAMUDERA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 13,
+     "s": "S2",
+     "k": "SYS",
+     "c": "LINTAS USAHA INTI SAMUDERA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 14,
+     "s": "S2",
+     "k": "SYS",
+     "c": "CITRA ANUGERAH BAHARI: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 15,
+     "s": "S2",
+     "k": "SYS",
+     "c": "FREIGHT LINER MEDAN: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 16,
+     "s": "S2",
+     "k": "SYS",
+     "c": "SURYA CEMERLANG LOGISTIK: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 17,
+     "s": "S2",
+     "k": "SYS",
+     "c": "MCL TRANS INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 18,
+     "s": "S2",
+     "k": "SYS",
+     "c": "FM GLOBAL LOGISTICS: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 19,
+     "s": "S2",
+     "k": "SYS",
+     "c": "LOGISTIC INTERNASIONAL CARGO: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 20,
+     "s": "S2",
+     "k": "SYS",
+     "c": "MCA LOGISTIK INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 21,
+     "s": "S2",
+     "k": "SYS",
+     "c": "QYAMOYA TRANS GEMILANG: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 22,
+     "s": "S2",
+     "k": "SYS",
+     "c": "MILANO TUNGGAL LOGISTIK: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 23,
+     "s": "S2",
+     "k": "SYS",
+     "c": "RHENUS LOGISTICS INDONESIA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 24,
+     "s": "S2",
+     "k": "SYS",
+     "c": "VARUNA LINTAS SARANA LOGISTIK: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 25,
+     "s": "S2",
+     "k": "SYS",
+     "c": "BASIC INTERNATIONAL SUMATERA: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 26,
+     "s": "S2",
+     "k": "SYS",
+     "c": "HAIDILAO INDONESIA RESTAURANT: apakah WiMS digunakan untuk LCL Import?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 27,
+     "s": "S3",
+     "k": "SYS",
+     "c": "BENUA LAUTAN CARGO: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 28,
+     "s": "S3",
+     "k": "SYS",
+     "c": "EKSPEDISI MUATAN KAPAL LAUT BANDAR JAYA MURNI: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 29,
+     "s": "S3",
+     "k": "SYS",
+     "c": "HANJAYA BAHARI LOGISTIK: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 30,
+     "s": "S3",
+     "k": "SYS",
+     "c": "KENCANA HIJAU BINALESTARI: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 31,
+     "s": "S3",
+     "k": "SYS",
+     "c": "LANDSEAIR TRANSPORT: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 32,
+     "s": "S3",
+     "k": "SYS",
+     "c": "LINTAS SAMUDERA JAYA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 33,
+     "s": "S3",
+     "k": "SYS",
+     "c": "RAHMAT KURNIA LOGISTIK INDONESIA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 34,
+     "s": "S3",
+     "k": "SYS",
+     "c": "SILKARGO INDONESIA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 35,
+     "s": "S3",
+     "k": "SYS",
+     "c": "SAMUDERA LAUTAN PERSADA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 36,
+     "s": "S3",
+     "k": "SYS",
+     "c": "DOMAS AGROINTI PRIMA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 37,
+     "s": "S3",
+     "k": "SYS",
+     "c": "TOBATOTAL TRANSINDO: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 38,
+     "s": "S3",
+     "k": "SYS",
+     "c": "BENUA SAMUDERA KARGO: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 39,
+     "s": "S3",
+     "k": "SYS",
+     "c": "ANUGERAH MAKMUR TRANSPORINDO: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 40,
+     "s": "S3",
+     "k": "SYS",
+     "c": "GLOBAL TRANS NUSA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 41,
+     "s": "S3",
+     "k": "SYS",
+     "c": "TRANSPAC LOGISTICS: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 42,
+     "s": "S3",
+     "k": "SYS",
+     "c": "SAMUDERA INTERNATIONAL LOGISTICS: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 43,
+     "s": "S3",
+     "k": "SYS",
+     "c": "FREIGHT EXPRESS MEDAN: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 44,
+     "s": "S3",
+     "k": "SYS",
+     "c": "DELI JAYA SAMUDERA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 45,
+     "s": "S3",
+     "k": "SYS",
+     "c": "MCL TRANS INDONESIA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 46,
+     "s": "S3",
+     "k": "SYS",
+     "c": "FM GLOBAL LOGISTICS: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 47,
+     "s": "S3",
+     "k": "SYS",
+     "c": "RHENUS LOGISTICS INDONESIA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 48,
+     "s": "S3",
+     "k": "SYS",
+     "c": "BASIC INTERNATIONAL SUMATERA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 49,
+     "s": "S3",
+     "k": "SYS",
+     "c": "VERTIKAL LOGISTICS INDONESIA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 50,
+     "s": "S3",
+     "k": "SYS",
+     "c": "BSA LOGISTICS INDONESIA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 51,
+     "s": "S3",
+     "k": "SYS",
+     "c": "SAMUDERA RIAU LOGISTIK: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 52,
+     "s": "S3",
+     "k": "SYS",
+     "c": "BERKAT TAGU SEJAHTERA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 53,
+     "s": "S3",
+     "k": "SYS",
+     "c": "BUT. MEDITERRANEAN SHIPPING COMPANY SA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 54,
+     "s": "S3",
+     "k": "SYS",
+     "c": "CMA CGM SA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 55,
+     "s": "S3",
+     "k": "SYS",
+     "c": "EVERGREEN SHIPPING AGENCY INDONESIA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 56,
+     "s": "S3",
+     "k": "SYS",
+     "c": "GATHANA JAYA MANDIRI: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 57,
+     "s": "S3",
+     "k": "SYS",
+     "c": "GUNUNG SEWU JAYA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 58,
+     "s": "S3",
+     "k": "SYS",
+     "c": "HAPAG LLOYD: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 59,
+     "s": "S3",
+     "k": "SYS",
+     "c": "KEMASINDO CEPAT MEDAN: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 60,
+     "s": "S3",
+     "k": "SYS",
+     "c": "KIRANA MEGATARA GROUP (PALLET): apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 61,
+     "s": "S3",
+     "k": "SYS",
+     "c": "KOALISI NUSANTARA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 62,
+     "s": "S3",
+     "k": "SYS",
+     "c": "LUMBUNG JAYA LOGISTIC: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 63,
+     "s": "S3",
+     "k": "SYS",
+     "c": "MAERSK LINE A/S: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 64,
+     "s": "S3",
+     "k": "SYS",
+     "c": "OCEAN NETWORK EXPRES INDONESIA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 65,
+     "s": "S3",
+     "k": "SYS",
+     "c": "ORIENT OVERSEAS CONTAINER LINE: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 66,
+     "s": "S3",
+     "k": "SYS",
+     "c": "POLYKENCANA RAYA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 67,
+     "s": "S3",
+     "k": "SYS",
+     "c": "REZEKI BERKAH BERSAMA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 68,
+     "s": "S3",
+     "k": "SYS",
+     "c": "SAMOEDRA JAYA TRANSINDO: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 69,
+     "s": "S3",
+     "k": "SYS",
+     "c": "TRANSLINDO MALAKA EXP LINE: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 70,
+     "s": "S3",
+     "k": "SYS",
+     "c": "WIPOLIMEX RAYA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 71,
+     "s": "S3",
+     "k": "SYS",
+     "c": "COSCO SHIPPING LINES INDONESIA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 72,
+     "s": "S3",
+     "k": "SYS",
+     "c": "PRIMA MULTI TRANS: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 73,
+     "s": "S3",
+     "k": "SYS",
+     "c": "SUREA ABEL LOGISTIK: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 74,
+     "s": "S3",
+     "k": "SYS",
+     "c": "RUBBER HOCK LIE: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 75,
+     "s": "S3",
+     "k": "SYS",
+     "c": "JABA BARU LOGISTIK MEDAN: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 76,
+     "s": "S3",
+     "k": "SYS",
+     "c": "KAPUAS BESAR: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 77,
+     "s": "S3",
+     "k": "SYS",
+     "c": "EKSIL MANDIRI LOGISTIK: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 78,
+     "s": "S3",
+     "k": "SYS",
+     "c": "TRISULA TEGUH BERJAYA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 79,
+     "s": "S3",
+     "k": "SYS",
+     "c": "ANUGERAH ADIA LOGISTIK: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 80,
+     "s": "S3",
+     "k": "SYS",
+     "c": "INOVASI CIPTA PRESTASI: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 81,
+     "s": "S3",
+     "k": "SYS",
+     "c": "CHINA TRADING INDONESIA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 82,
+     "s": "S3",
+     "k": "SYS",
+     "c": "INFINITI INTERNATIONAL LOGISTIC: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 83,
+     "s": "S3",
+     "k": "SYS",
+     "c": "SURYA SUMATERA INDAH SEJAHTERA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 84,
+     "s": "S3",
+     "k": "SYS",
+     "c": "MAYO INDONESIA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 85,
+     "s": "S3",
+     "k": "SYS",
+     "c": "BERKATNUGRAHA SINAR LESTARI: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 86,
+     "s": "S3",
+     "k": "SYS",
+     "c": "KARYA MANDIRI: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 87,
+     "s": "S3",
+     "k": "SYS",
+     "c": "MULTITEC GLOBAL ENGINEERING: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 88,
+     "s": "S3",
+     "k": "SYS",
+     "c": "SAMUDERA BANJARMASIN LOGISTIK: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 89,
+     "s": "S3",
+     "k": "SYS",
+     "c": "MITRA BINTANG SAMUDERA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 90,
+     "s": "S3",
+     "k": "SYS",
+     "c": "BETUAH SARANA LOGISTIK: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 91,
+     "s": "S3",
+     "k": "SYS",
+     "c": "KHAIRUL ACHMAN LUBIS: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 92,
+     "s": "S3",
+     "k": "SYS",
+     "c": "SOCFIN INDONESIA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 93,
+     "s": "S3",
+     "k": "SYS",
+     "c": "BELAWAN TRANSCARGO PRATAMA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 94,
+     "s": "S3",
+     "k": "SYS",
+     "c": "ORIENTAL LOGISTICS INDONESIA: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 95,
+     "s": "S3",
+     "k": "SYS",
+     "c": "SAMUDERA DEWATA LOGISTIK: apakah WiMS digunakan untuk FCL Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 96,
+     "s": "S4",
+     "k": "SYS",
+     "c": "SILKARGO ALL COSMOS: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 97,
+     "s": "S4",
+     "k": "SYS",
+     "c": "BAHAL WIRA: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 98,
+     "s": "S4",
+     "k": "SYS",
+     "c": "BRAID GROUP INDONESIA: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 99,
+     "s": "S4",
+     "k": "SYS",
+     "c": "OOCL-EVONIK: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 100,
+     "s": "S4",
+     "k": "SYS",
+     "c": "YUSEN ROBERT BOSCH: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 101,
+     "s": "S4",
+     "k": "SYS",
+     "c": "TECSIA: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 102,
+     "s": "S4",
+     "k": "SYS",
+     "c": "NOUSINDO NUSANTARA AGRI: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 103,
+     "s": "S4",
+     "k": "SYS",
+     "c": "PERFETTI VAN MELLE: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 104,
+     "s": "S4",
+     "k": "SYS",
+     "c": "PERFETTI VAN MELLE: apakah WMS Customer digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 105,
+     "s": "S4",
+     "k": "SYS",
+     "c": "YOSSAVA: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 106,
+     "s": "S4",
+     "k": "SYS",
+     "c": "MOSTRANS GLOBAL DIGILOG: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 107,
+     "s": "S4",
+     "k": "SYS",
+     "c": "SATORIA ANEKA INDUSTRI: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 108,
+     "s": "S4",
+     "k": "SYS",
+     "c": "TIRTA SARI SURYA: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 109,
+     "s": "S4",
+     "k": "SYS",
+     "c": "ENSEVAL PUTERA MEGATRADING TBK: apakah WMS MKT digunakan untuk Distribution Center?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 110,
+     "s": "S5",
+     "k": "SYS",
+     "c": "BAHTERA SARANA KARGO: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 111,
+     "s": "S5",
+     "k": "SYS",
+     "c": "BENUA LAUTAN CARGO: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 112,
+     "s": "S5",
+     "k": "SYS",
+     "c": "BERLIAN TRANSTAR ABADI: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 113,
+     "s": "S5",
+     "k": "SYS",
+     "c": "EKSPEDISI MUATAN KAPAL LAUT BANDAR JAYA MURNI: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 114,
+     "s": "S5",
+     "k": "SYS",
+     "c": "ENERSIA PERMATA ABADI: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 115,
+     "s": "S5",
+     "k": "SYS",
+     "c": "EWAY ALLIANCE INDONESIA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 116,
+     "s": "S5",
+     "k": "SYS",
+     "c": "GALAXY TRANSPORT INDO: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 117,
+     "s": "S5",
+     "k": "SYS",
+     "c": "GOLDEN TRANS LOGISTIK: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 118,
+     "s": "S5",
+     "k": "SYS",
+     "c": "KENCANA HIJAU BINALESTARI: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 119,
+     "s": "S5",
+     "k": "SYS",
+     "c": "LANDSEAIR TRANSPORT: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 120,
+     "s": "S5",
+     "k": "SYS",
+     "c": "LINTAS SAMUDERA JAYA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 121,
+     "s": "S5",
+     "k": "SYS",
+     "c": "MASAJI TATANAN KONTAINER INDONESIA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 122,
+     "s": "S5",
+     "k": "SYS",
+     "c": "NEERA SEJAHTERA ABADI: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 123,
+     "s": "S5",
+     "k": "SYS",
+     "c": "OLEOCHEM & SOAP INDUSTRI: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 124,
+     "s": "S5",
+     "k": "SYS",
+     "c": "PACIFIC MEDAN INDUSTRI: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 125,
+     "s": "S5",
+     "k": "SYS",
+     "c": "RAHMAT KURNIA LOGISTIK INDONESIA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 126,
+     "s": "S5",
+     "k": "SYS",
+     "c": "SAMUDERA PERDANA CAB.MEDAN: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 127,
+     "s": "S5",
+     "k": "SYS",
+     "c": "SARANA INDUSTAMA PERKASA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 128,
+     "s": "S5",
+     "k": "SYS",
+     "c": "SILKARGO INDONESIA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 129,
+     "s": "S5",
+     "k": "SYS",
+     "c": "SINAR JAYA TEROES: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 130,
+     "s": "S5",
+     "k": "SYS",
+     "c": "TRI SAMUDERA MAKMUR: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 131,
+     "s": "S5",
+     "k": "SYS",
+     "c": "SAMUDERA LAUTAN PERSADA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 132,
+     "s": "S5",
+     "k": "SYS",
+     "c": "AMAN TRANSPORT: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 133,
+     "s": "S5",
+     "k": "SYS",
+     "c": "DOMAS AGROINTI PRIMA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 134,
+     "s": "S5",
+     "k": "SYS",
+     "c": "SARANA UTAMA NUSA TRANS: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 135,
+     "s": "S5",
+     "k": "SYS",
+     "c": "BRIDGESTONE SUMATERA RUBBER ESTATE: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 136,
+     "s": "S5",
+     "k": "SYS",
+     "c": "MULIA SAKTIPERKASA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 137,
+     "s": "S5",
+     "k": "SYS",
+     "c": "PRIMA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 138,
+     "s": "S5",
+     "k": "SYS",
+     "c": "GLOBAL TRANSPORT: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 139,
+     "s": "S5",
+     "k": "SYS",
+     "c": "GUCIMAS PRATAMA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 140,
+     "s": "S5",
+     "k": "SYS",
+     "c": "TOBATOTAL TRANSINDO: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 141,
+     "s": "S5",
+     "k": "SYS",
+     "c": "BENUA SAMUDERA KARGO: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 142,
+     "s": "S5",
+     "k": "SYS",
+     "c": "HADI IRWAN: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 143,
+     "s": "S5",
+     "k": "SYS",
+     "c": "SARI INCOFOOD CORPORATION: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 144,
+     "s": "S5",
+     "k": "SYS",
+     "c": "ANUGERAH MAKMUR TRANSPORINDO: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 145,
+     "s": "S5",
+     "k": "SYS",
+     "c": "MARITIM ERA SUKSES: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 146,
+     "s": "S5",
+     "k": "SYS",
+     "c": "CIPTA PRIMA INTERWOODS DEVELOPMENT INDUSTRY: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 147,
+     "s": "S5",
+     "k": "SYS",
+     "c": "MERIDIAN MAKMUR MANDIRI: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 148,
+     "s": "S5",
+     "k": "SYS",
+     "c": "ALLIANCE CONSUMER PRODUCTS INDONESIA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 149,
+     "s": "S5",
+     "k": "SYS",
+     "c": "PUTRA INDONESIA SEJAHTERA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 150,
+     "s": "S5",
+     "k": "SYS",
+     "c": "SINAR MAS AGRO RESOURCES AND TECHNOLOGY TBK (SMART TBK): apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 151,
+     "s": "S5",
+     "k": "SYS",
+     "c": "GLOBAL TRANS NUSA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 152,
+     "s": "S5",
+     "k": "SYS",
+     "c": "TRANSPAC LOGISTICS: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 153,
+     "s": "S5",
+     "k": "SYS",
+     "c": "TRITON NUSANTARA TANGGUH: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 154,
+     "s": "S5",
+     "k": "SYS",
+     "c": "CHANGYUN INDONESIA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 155,
+     "s": "S5",
+     "k": "SYS",
+     "c": "MAHESA SAMUDERA KARGO: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 156,
+     "s": "S5",
+     "k": "SYS",
+     "c": "BDP INDONESIA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 157,
+     "s": "S5",
+     "k": "SYS",
+     "c": "SAMUDERA INTERNATIONAL LOGISTICS: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 158,
+     "s": "S5",
+     "k": "SYS",
+     "c": "FREIGHT EXPRESS MEDAN: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 159,
+     "s": "S5",
+     "k": "SYS",
+     "c": "CARSURINDO SIPERKASA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 160,
+     "s": "S5",
+     "k": "SYS",
+     "c": "DELI JAYA SAMUDERA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 161,
+     "s": "S5",
+     "k": "SYS",
+     "c": "DWIKA NOVRI LYANDA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 162,
+     "s": "S5",
+     "k": "SYS",
+     "c": "MANDIRI SOLID PERKASA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 163,
+     "s": "S5",
+     "k": "SYS",
+     "c": "SARANA TRANS SUMATERA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 164,
+     "s": "S5",
+     "k": "SYS",
+     "c": "HW AUTO TRANS: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 165,
+     "s": "S5",
+     "k": "SYS",
+     "c": "BAHARI SUKSES SEJATI: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 166,
+     "s": "S5",
+     "k": "SYS",
+     "c": "SAMUDERA JAYA CARGO: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 167,
+     "s": "S5",
+     "k": "SYS",
+     "c": "LINTAS USAHA INTI SAMUDERA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 168,
+     "s": "S5",
+     "k": "SYS",
+     "c": "CITRA ANUGERAH BAHARI: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 169,
+     "s": "S5",
+     "k": "SYS",
+     "c": "SOCI MAS: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 170,
+     "s": "S5",
+     "k": "SYS",
+     "c": "FRANSISKA THERESIA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 171,
+     "s": "S5",
+     "k": "SYS",
+     "c": "FREIGHT LINER MEDAN: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 172,
+     "s": "S5",
+     "k": "SYS",
+     "c": "MUSTIKA TRIMEGAH LOGISTIC: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 173,
+     "s": "S5",
+     "k": "SYS",
+     "c": "DAMAI PRATAMA EURASIA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 174,
+     "s": "S5",
+     "k": "SYS",
+     "c": "SINAR MAS AGRO RESOURCES AND TECHNOLOGY TBK: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 175,
+     "s": "S5",
+     "k": "SYS",
+     "c": "MANTAP JAYA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 176,
+     "s": "S5",
+     "k": "SYS",
+     "c": "FM GLOBAL LOGISTICS: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 177,
+     "s": "S5",
+     "k": "SYS",
+     "c": "VERTIKAL LOGISTICS INDONESIA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 178,
+     "s": "S5",
+     "k": "SYS",
+     "c": "BERKAT TAGU SEJAHTERA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 179,
+     "s": "S5",
+     "k": "SYS",
+     "c": "GUNUNG SEWU JAYA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 180,
+     "s": "S5",
+     "k": "SYS",
+     "c": "POLYKENCANA RAYA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 181,
+     "s": "S5",
+     "k": "SYS",
+     "c": "SAMOEDRA JAYA TRANSINDO: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 182,
+     "s": "S5",
+     "k": "SYS",
+     "c": "SUNLIE GLOBAL LOGISTIC: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 183,
+     "s": "S5",
+     "k": "SYS",
+     "c": "MITRA BINTANG CARGOTAMA: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    },
+    {
+     "n": 184,
+     "s": "S5",
+     "k": "SYS",
+     "c": "CAHAYA ANUGERAH BAHARI: apakah WiMS digunakan untuk CY Handling?",
+     "a": "AO",
+     "r": "WMS & WiMS"
+    }
+   ]
+  }
+ }
+}

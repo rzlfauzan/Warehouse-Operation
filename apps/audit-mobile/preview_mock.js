@@ -6,7 +6,7 @@
   const save = () => { try { localStorage.setItem(K, JSON.stringify(db)); } catch(e){} };
   const user = {email:'auditor@kantor (contoh)', nama:'Auditor Contoh', peran:'auditor'};
   function parts(doc){ const s = DATA.sites.find(x => x.code === doc.site), out = [];
-    s.sheets.forEach(sh => { if (sh === 'CY' && !doc.cy) return; const u = (s.units||{})[sh];
+    s.sheets.forEach(sh => { if (sh === 'CY' && !doc.cy) return; if (sh === 'MONITORING' && doc.id.indexOf('hist-') === 0) return; const u = (s.units||{})[sh];
       if (u && u.length) u.forEach(x => out.push({key: sh+'|'+x, sheet: sh})); else out.push({key: sh, sheet: sh}); }); return out; }
   function items(doc, p){ const sh = DATA.sheets.find(x => x.site === doc.site && x.sheet === p.sheet), ids = {};
     sh.sections.forEach(x => { if (!(x.opt && !(p.sheet === 'CY' ? doc.cy : doc.full))) ids[x.id] = 1; }); return sh.items.filter(i => ids[i.s]); }
@@ -46,6 +46,44 @@
       d.status = 'final'; d.locked = Date.now(); d.lockedBy = user.email; save(); return api.apiGetDoc(id); },
     apiExport: id => { throw new Error('Pratinjau: ekspor ke Drive hanya berjalan di Apps Script.'); }
   };
+  // ---- CAPA (meniru Code.gs) ----
+  window.__mockUser = user; db.capa = db.capa || [];
+  const ncKeys = d => { const ans = db.res[d.id] || {}, out = {}; parts(d).forEach(p => items(d, p).forEach(i => { const a = (ans[p.key] || {})[i.n] || {}; if (a.g === 'NC') out[p.key + '|' + i.n] = a.f || ''; })); return out; };
+  const isAud = () => user.peran === 'admin' || user.peran === 'auditor';
+  const capaSum = its => { const s = {items: its.length, open: 0, prog: 0, closed: 0, issues: 0, pct: null}; let t = 0;
+    its.forEach(c => { c.status === 'Closed' ? s.closed++ : c.status === 'In Progress' ? s.prog++ : s.open++; s.issues += c.refs.length; t += c.pct; });
+    if (its.length) s.pct = Math.round(t / its.length * 10) / 10; return s; };
+  const capaList = id => { const d = find(id), mine = db.capa.filter(c => c.doc === id).sort((a, b) => a.no - b.no);
+    const others = db.docs.filter(x => x.site === d.site && x.id !== id && x.id.indexOf('hist-') !== 0).map(x => { const s = capaSum(db.capa.filter(c => c.doc === x.id)); return {id: x.id, no: x.no, date: x.date, items: s.items, pct: s.pct}; }).filter(o => o.items);
+    return {doc: clone(d), items: clone(mine), nc: ncKeys(d), others, user, people: isAud() ? people.filter(x => x.cabang === d.site) : []}; };
+  const people = [{nama: 'Budi Santoso', email: 'budi@mkt.test', cabang: 'SRG'}, {nama: 'Sari Dewi', email: 'sari@mkt.test', cabang: 'SUB'}];
+  const picOf = t => people.find(x => x.nama.toLowerCase() === String(t || '').trim().toLowerCase() || x.email === String(t || '').trim().toLowerCase());
+  Object.assign(api, {
+    apiCapaOverview: () => { const out = {}; db.docs.forEach(d => { const its = db.capa.filter(c => c.doc === d.id); if (its.length) out[d.id] = capaSum(its); }); return out; },
+    apiCapaList: capaList,
+    apiCapaSave: (id, f) => { if (!isAud()) throw new Error('Akun ' + user.email + ' belum terdaftar sebagai auditor.'); const d = find(id), nc = ncKeys(d);
+      const refs = (f.refs || []).filter(k => k in nc); if (!refs.length) throw new Error('Pilih minimal satu issue NC untuk rekomendasi ini.'); if (!String(f.rec || '').trim()) throw new Error('Rekomendasi belum diisi.');
+      const taken = new Set(db.capa.filter(c => c.doc === id && c.id !== f.id).flatMap(c => c.refs)); if (refs.some(k => taken.has(k))) throw new Error('Ada issue yang sudah masuk rekomendasi lain. Muat ulang halaman lalu coba lagi.');
+      let c = f.id && db.capa.find(x => x.id === f.id);
+      const pic = picOf(f.owner), old = f.id && db.capa.find(x => x.id === f.id), changed = pic && (!old || old.picEmail !== pic.email); let notice = '';
+      if (c) Object.assign(c, {prio: f.prio, owner: pic ? pic.nama : f.owner, picEmail: pic ? pic.email : '', issue: f.issue, rec: f.rec, refs, target: f.target});
+      else db.capa.push({id: 'cp' + Date.now().toString(36), doc: id, no: Math.max(0, ...db.capa.filter(x => x.doc === id).map(x => x.no)) + 1, prio: f.prio || 'Medium', owner: f.owner || '', issue: f.issue || '', rec: f.rec, refs,
+        start: new Date().toISOString().slice(0, 10), target: f.target || '', end: '', status: 'Open', pct: 0, result: '', comment: '', by: user.email, ab: '', at: null, picEmail: '', notif: null, seen: null, before: [], after: []});
+      c = c || db.capa[db.capa.length - 1]; if (!old) { c.owner = pic ? pic.nama : f.owner || ''; c.picEmail = pic ? pic.email : ''; }
+      if (!f.owner) notice = ''; else if (!pic) notice = 'PIC "' + f.owner + '" belum terdaftar di sheet PENGGUNA, jadi notifikasi tidak terkirim.'; else if (changed) { c.notif = Date.now(); c.seen = null; notice = 'Notifikasi dikirim ke ' + pic.nama + '.'; }
+      save(); return Object.assign(capaList(id), {notice}); },
+    apiCapaNotify: (id, cid) => { const c = db.capa.find(x => x.doc === id && x.id === cid); if (!c || !c.picEmail) throw new Error('PIC belum terdaftar di sheet PENGGUNA.'); c.notif = Date.now(); save(); return Object.assign(capaList(id), {notice: 'Notifikasi dikirim ke ' + c.owner + '.'}); },
+    apiCapaMine: () => db.capa.filter(c => c.picEmail === user.email && c.status !== 'Closed').map(c => { const d = find(c.doc); return {doc: c.doc, no: d.no, site: d.site, n: c.no, id: c.id, prio: c.prio, issue: c.issue, rec: c.rec, target: c.target, status: c.status, pct: c.pct, isNew: !c.seen}; }),
+    apiCapaUpload: (id, cid, slot, name, mime, data, th) => { const c = db.capa.find(x => x.doc === id && x.id === cid); const k = slot === 'sebelum' ? 'before' : 'after';
+      if (c[k].length >= 5) throw new Error('Maksimal 5 lampiran per bagian.'); c[k].push({id: 'f' + Date.now(), url: data, name, mime, th: th && th.length < 5000 ? th : '', by: user.email}); save(); return {list: clone(c[k])}; },
+    apiCapaFileDel: (id, cid, slot, fid) => { const c = db.capa.find(x => x.doc === id && x.id === cid); const k = slot === 'sebelum' ? 'before' : 'after'; c[k] = c[k].filter(q => q.id !== fid); save(); return {list: clone(c[k])}; },
+    apiCapaDelete: (id, cid) => { if (!isAud()) throw new Error('Akun belum terdaftar sebagai auditor.'); db.capa = db.capa.filter(c => !(c.doc === id && c.id === cid)); save(); return capaList(id); },
+    apiCapaUpdate: (id, cid, f) => { const d = find(id), cc = db.capa.find(x => x.doc === id && x.id === cid), ok = isAud() || (cc && cc.picEmail === user.email) || (user.peran === 'auditee' && String(user.cabang || '').toUpperCase().split(/[\s,;]+/).includes(d.site));
+      if (!ok) throw new Error('Akun ' + user.email + ' belum terdaftar sebagai auditee cabang ' + d.site + '.'); const c = db.capa.find(x => x.doc === id && x.id === cid); if (!c) throw new Error('Rekomendasi tidak ditemukan.');
+      let st = ['Open', 'In Progress', 'Closed'].includes(f.status) ? f.status : 'Open', pct = Math.max(0, Math.min(100, Math.round(Number(f.pct) || 0)));
+      if (st === 'Closed') pct = 100; else if (st === 'Open') pct = 0; else if (pct <= 0 || pct >= 100) pct = 50;
+      Object.assign(c, {status: st, pct, end: st === 'Closed' ? (f.end || new Date().toISOString().slice(0, 10)) : '', result: f.result || '', comment: f.comment || '', ab: user.email, at: Date.now()}); save(); return capaList(id); }
+  });
   function runner(ok, fail){ return new Proxy({}, {get: (_, k) => {
     if (k === 'withSuccessHandler') return f => runner(f, fail);
     if (k === 'withFailureHandler') return f => runner(ok, f);

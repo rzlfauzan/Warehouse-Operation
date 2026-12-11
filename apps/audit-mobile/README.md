@@ -9,7 +9,6 @@ Web app untuk mengisi audit SOP langsung dari HP. Login memakai akun Google kant
 | `gas/Index.html` | Tampilan dan CSS |
 | `gas/App.html` | Logika halaman |
 | `gas/Data.html` | Master langkah dan hasil audit Juli–September 2026. **Dibangun otomatis, jangan diedit manual.** |
-| `gas/Alur.html` | Halaman Alur, Peta & Gap SOP (tema WMS), dibuka dari menu **Alur, Peta & Gap SOP** (`?page=alur`). **Dibangun otomatis.** |
 | `gas/appsscript.json` | Pengaturan: zona waktu Jakarta, web app dijalankan sebagai pemilik, hanya untuk domain kantor |
 | `build_gas.py` | Membangun `Data.html` dan pratinjau `dist/audit_mobile_mockup.html` dari `data/audit_dataset_v3.json` |
 | `preview_mock.js` | Server tiruan, hanya untuk pratinjau (tidak diunggah ke Apps Script) |
@@ -18,7 +17,7 @@ Web app untuk mengisi audit SOP langsung dari HP. Login memakai akun Google kant
 1. Buka https://script.google.com dengan **akun Google kantor**, lalu pilih **New project**. Beri nama `MKT Audit SOP`.
 2. Buat file sesuai isi folder `gas/`:
    - `Code.gs`: tempel isi `gas/Code.gs`.
-   - Pilih **+ › HTML** empat kali, beri nama persis `Index`, `App`, `Data`, dan `Alur`, lalu tempel isinya masing-masing.
+   - Pilih **+ › HTML** tiga kali, beri nama persis `Index`, `App`, dan `Data`, lalu tempel isinya masing-masing.
      Ketik namanya **tanpa** `.html` (editor menambahkannya sendiri). Huruf besar-kecil berpengaruh: `index` berbeda dengan `Index`.
    - Pilih **Project Settings › Show "appsscript.json" manifest file in editor**, lalu tempel isi `gas/appsscript.json`.
 3. Di editor, pilih fungsi `setup` dan tekan **Run**. Izinkan akses ke Sheets dan Drive. Fungsi ini membuat:
@@ -43,6 +42,10 @@ Kalau ingin memakai spreadsheet yang sudah ada: sebelum menjalankan `setup`, isi
 - Kode berubah: tempel ulang file yang berubah, lalu pilih **Deploy › Manage deployments › Edit › Version: New version**. Link `/exec` tetap sama.
 - Kalau pakai `clasp`: `clasp clone <scriptId>` sekali, salin isi `gas/` ke folder clone, lalu jalankan `clasp push`.
 
+- **Dashboard**: menu di sidebar dan bar bawah. Tampilan **Konsol** (gabungan) dan **Per cabang**, periode Audit baru atau Arsip Jul–Sep. Memakai dokumen terbaru tiap cabang. % Compliance = C ÷ (C + NC); selisih dibandingkan dengan arsip untuk cabang yang sama.
+- **CAPA**: menu di sidebar dan bar bawah, plus tombol **CAPA** di halaman dokumen. Langkah NC otomatis menjadi *issue*. Auditor memilih beberapa issue lalu membuat **satu rekomendasi** (prioritas, PIC, target). Cabang (auditee) mengisi status Open / In Progress / Closed, progres, dan hasil tindak lanjut. Halaman CAPA menampilkan % Avg. Progress, hitungan per status, dan riwayat persentase audit sebelumnya (arsip Jul–Sep dari `data/audit_official_summary.json`, kunci `capa`).
+  Data disimpan di sheet **CAPA**. Peran baru **auditee**: isi sheet **PENGGUNA** kolom `peran` = `auditee` dan kolom `cabang` = kode cabang (mis. `SRG`, boleh beberapa dipisah koma). Kolom `cabang` ditambahkan otomatis saat `setup()` dijalankan ulang.
+
 ## Cara kerja data
 - **DOKUMEN**: satu baris per kunjungan audit cabang. Nomor `FRM-OPS-001-xxxx` dimulai dari 0006 (0001–0005 dipakai audit Agustus–September).
 - **HASIL**: satu baris per dokumen × bagian × langkah. Mulai audit Desember 2026 hanya ada satu status, **Status Audit** (observasi lapangan), yang disimpan di kolom `status_lapangan` (COMPLY / NON-COMPLY / N/A). Kolom `status_dokumen` hanya terisi untuk arsip Juli–September. Ditambah temuan, pelaksana aktual, link foto, siapa yang mengubah, dan kapan.
@@ -57,4 +60,3 @@ Kalau ingin memakai spreadsheet yang sudah ada: sebelum menjalankan `setup`, isi
 - Foto diperkecil di HP (maks. 1600px) sebelum diunggah. Maksimal 3 foto per langkah.
 - Pilihan CY Handling dan penarikan full container ditentukan saat dokumen dibuat dan tidak bisa diubah setelahnya.
 - Cabang Medan memakai checklist SOP cabang Medan (template MDN: Export 57, Import 58, DC 55, CY 27 langkah). Cabang lain memakai SOP Utama (Head Office).
-- Halaman Alur, Peta & Gap masih memakai data audit Juli–September (statis). Angka hasil audit Desember belum masuk ke halaman itu.

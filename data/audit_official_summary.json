@@ -1,0 +1,326 @@
+{
+ "_note": "Nilai resmi dari sheet SUMMARY di file audit tiap cabang (Warehouse & Multimode Audit Checklist 2026), dibaca 2026-12-11. Dipakai dashboard untuk arsip Jul-Sep 2026. pct = % COMPLIANCE total di SUMMARY. Medan: pct di SUMMARY adalah rata-rata % per departemen (bukan C/(C+NC) = 80,0%). capa = ringkasan sheet CAPA tiap file audit (Total Temuan, Open, In Progress, Closed); pct = Closed / Total.",
+ "JKT": {
+  "no": "FRM-OPS-001-0001",
+  "total": 430,
+  "C": 330,
+  "NC": 87,
+  "NA": 9,
+  "pct": 79.1,
+  "depts": [
+   [
+    "Distribution Center (DC) - Marcen",
+    53,
+    42,
+    11,
+    0
+   ],
+   [
+    "Distribution Center (DC) - Semper",
+    53,
+    31,
+    20,
+    2
+   ],
+   [
+    "Export",
+    62,
+    53,
+    5,
+    4
+   ],
+   [
+    "Import",
+    62,
+    46,
+    14,
+    2
+   ],
+   [
+    "Area Terbatas & NC Barang - Tj. Priok",
+    28,
+    14,
+    14,
+    0
+   ],
+   [
+    "Area Terbatas & NC Barang - Semper",
+    28,
+    23,
+    5,
+    0
+   ],
+   [
+    "Area Terbatas & NC Barang - Marcen",
+    28,
+    17,
+    11,
+    0
+   ],
+   [
+    "Multimode",
+    55,
+    43,
+    7,
+    1
+   ],
+   [
+    "Sistem Monitoring",
+    61,
+    61,
+    0,
+    0
+   ]
+  ],
+  "capa": {
+   "total": 87,
+   "open": 0,
+   "prog": 0,
+   "closed": 87,
+   "pending": 0,
+   "pct": 100.0
+  }
+ },
+ "SUB": {
+  "no": "FRM-OPS-001-0003",
+  "total": 269,
+  "C": 189,
+  "NC": 52,
+  "NA": 28,
+  "pct": 78.4,
+  "depts": [
+   [
+    "Distribution Center",
+    53,
+    38,
+    13,
+    2
+   ],
+   [
+    "Export",
+    62,
+    50,
+    8,
+    4
+   ],
+   [
+    "Import",
+    62,
+    40,
+    1,
+    21
+   ],
+   [
+    "Area Terbatas & NC Barang",
+    28,
+    19,
+    8,
+    1
+   ],
+   [
+    "Multimode",
+    55,
+    33,
+    22,
+    0
+   ],
+   [
+    "Sistem Monitoring",
+    9,
+    9,
+    0,
+    0
+   ]
+  ],
+  "capa": {
+   "total": 52,
+   "open": 0,
+   "prog": 0,
+   "closed": 52,
+   "pending": 0,
+   "pct": 100.0
+  }
+ },
+ "MKS": {
+  "no": "FRM-OPS-001-0002",
+  "total": 155,
+  "C": 104,
+  "NC": 49,
+  "NA": 2,
+  "pct": 68.0,
+  "depts": [
+   [
+    "Distribution Center (DC)",
+    53,
+    39,
+    14,
+    0
+   ],
+   [
+    "Area Terbatas & NC Barang",
+    28,
+    13,
+    15,
+    0
+   ],
+   [
+    "Multimode",
+    55,
+    39,
+    14,
+    2
+   ],
+   [
+    "Sistem Monitoring",
+    19,
+    13,
+    6,
+    0
+   ]
+  ],
+  "capa": {
+   "total": 44,
+   "open": 0,
+   "prog": 1,
+   "closed": 43,
+   "pending": 0,
+   "pct": 97.7
+  }
+ },
+ "SRG": {
+  "no": "FRM-OPS-001-0004",
+  "total": 310,
+  "C": 134,
+  "NC": 99,
+  "NA": 77,
+  "pct": 57.5,
+  "depts": [
+   [
+    "Distribution Center (DC)",
+    53,
+    13,
+    40,
+    0
+   ],
+   [
+    "Export",
+    62,
+    29,
+    28,
+    5
+   ],
+   [
+    "Import",
+    62,
+    16,
+    0,
+    46
+   ],
+   [
+    "Area Terbatas & NC Barang",
+    28,
+    20,
+    6,
+    2
+   ],
+   [
+    "Multimode",
+    55,
+    19,
+    14,
+    22
+   ],
+   [
+    "Sistem Monitoring",
+    50,
+    37,
+    11,
+    2
+   ]
+  ],
+  "capa": {
+   "total": 89,
+   "open": 0,
+   "prog": 23,
+   "closed": 66,
+   "pending": 0,
+   "pct": 74.2
+  }
+ },
+ "MDN": {
+  "no": "FRM-OPS-001-0005",
+  "total": 428,
+  "C": 328,
+  "NC": 82,
+  "NA": 18,
+  "pct": 75.7,
+  "note": "Nilai SUMMARY Medan = rata-rata % tiap departemen",
+  "depts": [
+   [
+    "Distribution Center (DC) Medan",
+    55,
+    35,
+    17,
+    3
+   ],
+   [
+    "Ekspor Medan",
+    57,
+    39,
+    15,
+    3
+   ],
+   [
+    "Impor Medan",
+    58,
+    35,
+    13,
+    10
+   ],
+   [
+    "CY Handling Medan",
+    27,
+    18,
+    8,
+    1
+   ],
+   [
+    "Area Terbatas Medan",
+    23,
+    12,
+    11,
+    0
+   ],
+   [
+    "Jembatan Timbang",
+    9,
+    8,
+    0,
+    1
+   ],
+   [
+    "Multimode",
+    55,
+    40,
+    15,
+    0
+   ],
+   [
+    "Sistem Monitoring",
+    144,
+    141,
+    3,
+    0,
+    99.1
+   ]
+  ],
+  "capa": {
+   "total": 80,
+   "open": 0,
+   "prog": 7,
+   "closed": 73,
+   "pending": 0,
+   "pct": 91.2
+  }
+ }
+}

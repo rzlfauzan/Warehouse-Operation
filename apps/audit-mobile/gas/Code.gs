@@ -13,7 +13,10 @@ var COLS = {
             'status', 'dibuat', 'diubah', 'dikunci', 'dikunci_oleh'],
   HASIL: ['key', 'doc_id', 'no_formulir', 'cabang', 'bagian', 'layanan', 'unit', 'tahap', 'no_langkah',
           'status_dokumen', 'status_lapangan', 'temuan', 'pelaksana_aktual', 'foto', 'diubah', 'diubah_oleh', 'foto_meta'],
-  PENGGUNA: ['email', 'nama', 'peran', 'aktif'],
+  PENGGUNA: ['email', 'nama', 'peran', 'aktif', 'cabang'],
+  CAPA: ['id', 'doc_id', 'no_formulir', 'cabang', 'no', 'prioritas', 'owner', 'issue', 'rekomendasi', 'refs', 'mulai', 'target', 'selesai',
+         'status', 'progres', 'hasil', 'komentar', 'dibuat_oleh', 'dibuat', 'diubah', 'diubah_oleh', 'auditee_oleh', 'auditee_waktu',
+         'pic_email', 'notif_waktu', 'notif_dibaca', 'sebelum', 'sesudah'],
   MASTER_LANGKAH: ['cabang', 'layanan', 'tahap', 'nama_tahap', 'sop_tahap', 'disiapkan_belum_diaudit', 'no', 'kategori',
                    'kriteria', 'pic', 'ref_sop', 'sebelumnya_dokumen', 'sebelumnya_lapangan', 'sebelumnya_temuan']
 };
@@ -22,12 +25,10 @@ var TXT2CODE = { 'COMPLY': 'C', 'NON-COMPLY': 'NC', 'N/A': 'NA' };
 
 /* ================= web app ================= */
 function doGet(e) {
-  var page = e && e.parameter && e.parameter.page;
-  var base = ScriptApp.getService().getUrl();
-  var t = HtmlService.createTemplateFromFile(page === 'alur' ? 'Alur' : 'Index');
-  t.appUrl = base; t.alurUrl = base + '?page=alur';
+  var t = HtmlService.createTemplateFromFile('Index');
+  t.appUrl = ScriptApp.getService().getUrl();
   return t.evaluate()
-    .setTitle(page === 'alur' ? 'MKT Business Process' : APP_TITLE)
+    .setTitle(APP_TITLE)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
 }
@@ -45,7 +46,9 @@ function setup() {
       sh.setFrozenRows(1);
     }
   });
+  Object.keys(COLS).forEach(function (n) { ensureCols_(ss.getSheetByName(n), COLS[n]); }); // sheet lama: tambah kolom baru di ujung (mis. PENGGUNA.cabang)
   ss.getSheetByName('DOKUMEN').getRange('D:D').setNumberFormat('@');
+  ['mulai', 'target', 'selesai'].forEach(function (k) { var j = COLS.CAPA.indexOf(k) + 1; ss.getSheetByName('CAPA').getRange(1, j, ss.getSheetByName('CAPA').getMaxRows(), 1).setNumberFormat('@'); });
   var def = ss.getSheetByName('Sheet1') || ss.getSheetByName('Lembar1');
   if (def && ss.getSheets().length > 1) ss.deleteSheet(def);
   if (!p.getProperty('FOLDER_ID')) p.setProperty('FOLDER_ID', DriveApp.createFolder('MKT Audit SOP – Foto & Ekspor').getId());
@@ -77,7 +80,7 @@ function writeMaster_(ss) {
 
 /** Cek nama file di project. Jalankan dari editor bila muncul "No HTML file named ... was found". */
 function cekPemasangan() {
-  ['Index', 'App', 'Data', 'Alur'].forEach(function (n) {
+  ['Index', 'App', 'Data'].forEach(function (n) {
     try { HtmlService.createHtmlOutputFromFile(n); Logger.log('OK      ' + n + '.html'); }
     catch (e) { Logger.log('HILANG  ' + n + '.html  -> buat file HTML bernama persis "' + n + '" (huruf besar-kecil berpengaruh, tanpa .html)'); }
   });
@@ -117,6 +120,13 @@ function getData_() {
   DATA_CACHE_ = JSON.parse(c.slice(c.indexOf('{'), c.lastIndexOf('}') + 1));
   return DATA_CACHE_;
 }
+function ensureCols_(sh, cols) {
+  var last = Math.max(1, sh.getLastColumn()), head = sh.getRange(1, 1, 1, last).getValues()[0].map(String);
+  cols.forEach(function (k) {
+    if (head.indexOf(k) >= 0) return;
+    head.push(k); sh.getRange(1, head.length).setValue(k).setFontWeight('bold').setBackground('#FFFBEB').setFontColor('#461902');
+  });
+}
 function ss_() {
   var id = PropertiesService.getScriptProperties().getProperty('SS_ID');
   if (!id) throw new Error('Aplikasi belum disiapkan. Admin perlu menjalankan setup() di editor Apps Script.');
@@ -133,7 +143,7 @@ function user_() {
   if (!email) throw new Error('Email akun tidak terbaca. Buka aplikasi dengan akun Google kantor.');
   var u = rows_('PENGGUNA').filter(function (r) { return String(r.email).toLowerCase() === email.toLowerCase(); })[0];
   var active = u && (u.aktif === true || String(u.aktif).toUpperCase() === 'TRUE');
-  return { email: email, nama: (u && u.nama) || email.split('@')[0], peran: active ? String(u.peran || 'auditor').toLowerCase() : 'viewer' };
+  return { email: email, nama: (u && u.nama) || email.split('@')[0], peran: active ? String(u.peran || 'auditor').toLowerCase() : 'viewer', cabang: active ? String(u.cabang || '') : '' };
 }
 function mustWrite_(u) {
   if (u.peran !== 'admin' && u.peran !== 'auditor')
@@ -159,6 +169,7 @@ function partsOf_(doc) {
   var D = getData_(), s = D.sites.filter(function (x) { return x.code === doc.site; })[0], out = [];
   s.sheets.forEach(function (sh) {
     if (sh === 'CY' && !doc.cy) return;
+    if (sh === 'MONITORING' && String(doc.id).indexOf('hist-') === 0) return; // arsip: tanpa hasil per langkah
     var units = (s.units || {})[sh];
     if (units && units.length) units.forEach(function (u) { out.push({ key: sh + '|' + u, sheet: sh, unit: u }); });
     else out.push({ key: sh, sheet: sh, unit: null });
@@ -294,4 +305,205 @@ function apiExport(docId) {
   var root = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FOLDER_ID'));
   var f = root.createFile(doc.no + '_' + doc.site + '.json', json, 'application/json');
   return { url: f.getUrl(), name: f.getName() };
+}
+
+
+/* ================= CAPA (rekomendasi atas temuan NC) =================
+   Issue = langkah NC pada dokumen audit (turun otomatis dari HASIL). Auditor mengelompokkan beberapa issue menjadi satu rekomendasi.
+   Auditee (peran "auditee", kolom cabang di sheet PENGGUNA) mengisi status, progres, dan hasil tindak lanjut. */
+var CAPA_ST = ['Open', 'In Progress', 'Closed'];
+function isAuditor_(u) { return u.peran === 'admin' || u.peran === 'auditor'; }
+function bolehCabang_(u, site) {
+  return isAuditor_(u) || (u.peran === 'auditee' && String(u.cabang || '').toUpperCase().split(/[\s,;]+/).indexOf(String(site).toUpperCase()) >= 0);
+}
+function isPic_(u, c) { return !!c.picEmail && c.picEmail.toLowerCase() === u.email.toLowerCase(); }
+function canFollow_(u, doc, c) { return bolehCabang_(u, doc.site) || isPic_(u, c); }
+function peopleOf_(site) { // akun auditee aktif untuk cabang ini (saran nama PIC)
+  return rows_('PENGGUNA').filter(function (r) {
+    var on = r.aktif === true || String(r.aktif).toUpperCase() === 'TRUE';
+    return on && String(r.peran).toLowerCase() === 'auditee' && String(r.cabang || '').toUpperCase().split(/[\s,;]+/).indexOf(String(site).toUpperCase()) >= 0;
+  }).map(function (r) { return { nama: String(r.nama || r.email), email: String(r.email) }; });
+}
+function resolvePic_(txt) { // nama (atau email) yang diketik auditor -> akun PENGGUNA aktif
+  var q = String(txt || '').trim().toLowerCase(); if (!q) return null;
+  var hit = rows_('PENGGUNA').filter(function (r) {
+    var on = r.aktif === true || String(r.aktif).toUpperCase() === 'TRUE';
+    return on && (String(r.nama || '').trim().toLowerCase() === q || String(r.email || '').trim().toLowerCase() === q);
+  });
+  return hit.length === 1 ? { nama: String(hit[0].nama || hit[0].email), email: String(hit[0].email) } : null;
+}
+function notifyPic_(doc, c, pic, by) { // email ke PIC; kembalikan true bila terkirim
+  try {
+    var url = ScriptApp.getService().getUrl(), esc = function (x) { return String(x || '').replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+    MailApp.sendEmail({ to: pic.email, name: APP_TITLE, subject: '[CAPA] Action plan untuk Anda: ' + doc.no + ' · ' + doc.site,
+      htmlBody: '<p>Halo ' + esc(pic.nama) + ',</p><p>' + esc(by.nama) + ' menunjuk Anda sebagai penanggung jawab (PIC) action plan hasil audit <b>' + esc(doc.no) + '</b> (' + esc(doc.site) + ').</p>' +
+        '<p><b>Prioritas:</b> ' + esc(c.prio) + '<br><b>Target selesai:</b> ' + esc(c.target || '-') + '<br><b>Rekomendasi:</b><br>' + esc(c.rec).replace(/\n/g, '<br>') + '</p>' +
+        '<p>Buka menu CAPA di aplikasi untuk mengisi status, progres, hasil tindak lanjut, dan lampiran foto atau file.</p>' + (url ? '<p><a href="' + url + '">Buka ' + esc(APP_TITLE) + '</a></p>' : '') });
+    return true;
+  } catch (e) { Logger.log('notifyPic_: ' + e); return false; }
+}
+function dstr_(v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Jakarta', 'yyyy-MM-dd') : String(v || ''); }
+function capaFromRow_(r) {
+  var refs = []; try { refs = r.refs ? JSON.parse(r.refs) : []; } catch (e) {}
+  return { id: String(r.id), doc: String(r.doc_id), no: Number(r.no) || 0, prio: r.prioritas || 'Medium', owner: r.owner || '', issue: r.issue || '',
+    rec: r.rekomendasi || '', refs: refs, start: dstr_(r.mulai), target: dstr_(r.target), end: dstr_(r.selesai), status: r.status || 'Open',
+    pct: Number(r.progres) || 0, result: r.hasil || '', comment: r.komentar || '', by: r.dibuat_oleh || '', upd: ms_(r.diubah),
+    ab: r.auditee_oleh || '', at: ms_(r.auditee_waktu), picEmail: String(r.pic_email || ''), notif: ms_(r.notif_waktu), seen: ms_(r.notif_dibaca),
+    before: jlist_(r.sebelum), after: jlist_(r.sesudah), _row: r._row };
+}
+function jlist_(v) { try { var a = v ? JSON.parse(v) : []; return a instanceof Array ? a : []; } catch (e) { return []; } }
+function capaSum_(items) {
+  var s = { items: items.length, open: 0, prog: 0, closed: 0, issues: 0, pct: null }, sum = 0;
+  items.forEach(function (c) {
+    if (c.status === 'Closed') s.closed++; else if (c.status === 'In Progress') s.prog++; else s.open++;
+    s.issues += c.refs.length; sum += c.pct;
+  });
+  if (items.length) s.pct = Math.round(sum / items.length * 10) / 10;
+  return s;
+}
+function ncKeys_(doc) { // {"bagian|no": temuan} untuk semua langkah NC di dokumen
+  var ans = answersOf_(doc.id), out = {};
+  partsOf_(doc).forEach(function (p) {
+    itemsOf_(doc, p).forEach(function (i) { var a = (ans[p.key] || {})[i.n] || {}; if (a.g === 'NC') out[p.key + '|' + i.n] = a.f || ''; });
+  });
+  return out;
+}
+function apiCapaOverview() {
+  user_(); var by = {}, out = {};
+  rows_('CAPA').map(capaFromRow_).forEach(function (c) { (by[c.doc] = by[c.doc] || []).push(c); });
+  Object.keys(by).forEach(function (k) { out[k] = capaSum_(by[k]); });
+  return out;
+}
+function apiCapaMine() { // tugas CAPA yang ditunjuk ke akun ini (belum Closed)
+  var u = user_(), docs = {}; rows_('DOKUMEN').forEach(function (r) { docs[String(r.id)] = docFromRow_(r); });
+  return rows_('CAPA').map(capaFromRow_).filter(function (c) { return isPic_(u, c) && c.status !== 'Closed' && docs[c.doc]; })
+    .map(function (c) { var d = docs[c.doc]; return { doc: c.doc, no: d.no, site: d.site, n: c.no, id: c.id, prio: c.prio, issue: c.issue, rec: c.rec, target: c.target, status: c.status, pct: c.pct, isNew: !c.seen }; });
+}
+function apiCapaList(docId) {
+  var u = user_(), doc = findDoc_(docId); delete doc._row;
+  var all = rows_('CAPA').map(capaFromRow_), mine = all.filter(function (c) { return c.doc === String(docId); }).sort(function (a, b) { return a.no - b.no; });
+  var sh = sheet_('CAPA'), jn = COLS.CAPA.indexOf('notif_dibaca') + 1;
+  mine.forEach(function (c) { if (isPic_(u, c) && !c.seen) { var t = new Date(); sh.getRange(c._row, jn).setValue(t); c.seen = t.getTime(); } delete c._row; });
+  var others = rows_('DOKUMEN').map(docFromRow_).filter(function (d) { return d.site === doc.site && d.id !== doc.id && d.id.indexOf('hist-') !== 0; })
+    .map(function (d) { var s = capaSum_(all.filter(function (c) { return c.doc === d.id; })); return { id: d.id, no: d.no, date: d.date, items: s.items, pct: s.pct }; })
+    .filter(function (o) { return o.items > 0; });
+  return { doc: doc, items: mine, nc: ncKeys_(doc), others: others, user: u, people: isAuditor_(u) ? peopleOf_(doc.site) : [] };
+}
+function apiCapaSave(docId, f) {
+  var u = user_(); mustWrite_(u);
+  return withLock_(function () {
+    var doc = findDoc_(docId);
+    if (String(doc.id).indexOf('hist-') === 0) throw new Error('Dokumen arsip tidak memakai CAPA di aplikasi ini.');
+    var nc = ncKeys_(doc), refs = (f.refs || []).filter(function (k) { return Object.prototype.hasOwnProperty.call(nc, k); });
+    if (!refs.length) throw new Error('Pilih minimal satu issue NC untuk rekomendasi ini.');
+    if (!String(f.rec || '').trim()) throw new Error('Rekomendasi belum diisi.');
+    var all = rows_('CAPA').filter(function (r) { return String(r.doc_id) === String(docId); }), taken = {}, cur = null, maxNo = 0;
+    all.forEach(function (r) {
+      var c = capaFromRow_(r); maxNo = Math.max(maxNo, c.no);
+      if (f.id && c.id === String(f.id)) { cur = r; return; }
+      c.refs.forEach(function (k) { taken[k] = true; });
+    });
+    refs.forEach(function (k) { if (taken[k]) throw new Error('Ada issue yang sudah masuk rekomendasi lain. Muat ulang halaman lalu coba lagi.'); });
+    if (f.id && !cur) throw new Error('Rekomendasi tidak ditemukan.');
+    var prio = ['High', 'Medium', 'Low'].indexOf(f.prio) >= 0 ? f.prio : 'Medium', now = new Date(), sh = sheet_('CAPA');
+    var ownerTxt = String(f.owner || '').slice(0, 200), pic = resolvePic_(ownerTxt), notice = '', curPic = cur ? String(cur.pic_email || '') : '';
+    if (pic) ownerTxt = pic.nama;
+    var picNew = pic && pic.email.toLowerCase() !== curPic.toLowerCase();
+    var set = function (row, k, v) { sh.getRange(row, COLS.CAPA.indexOf(k) + 1).setValue(v); };
+    if (cur) {
+      var o = { prioritas: prio, owner: ownerTxt, pic_email: pic ? pic.email : '', issue: String(f.issue || '').slice(0, 2000), rekomendasi: String(f.rec).slice(0, 4000),
+                refs: JSON.stringify(refs), target: String(f.target || ''), diubah: now, diubah_oleh: u.email };
+      Object.keys(o).forEach(function (k) { set(cur._row, k, o[k]); });
+    } else {
+      var rec = { id: 'cp' + now.getTime().toString(36), doc_id: doc.id, no_formulir: doc.no, cabang: doc.site, no: maxNo + 1, prioritas: prio,
+        owner: ownerTxt, pic_email: pic ? pic.email : '', issue: String(f.issue || '').slice(0, 2000), rekomendasi: String(f.rec).slice(0, 4000), refs: JSON.stringify(refs),
+        mulai: dstr_(now), target: String(f.target || ''), selesai: '', status: 'Open', progres: 0, hasil: '', komentar: '', dibuat_oleh: u.email, dibuat: now,
+        diubah: now, diubah_oleh: u.email, auditee_oleh: '', auditee_waktu: '', notif_waktu: '', notif_dibaca: '', sebelum: '[]', sesudah: '[]' };
+      sh.appendRow(COLS.CAPA.map(function (k) { return rec[k]; }));
+      cur = rows_('CAPA').filter(function (r) { return String(r.id) === rec.id; })[0];
+    }
+    if (!ownerTxt) notice = '';
+    else if (!pic) notice = 'PIC "' + ownerTxt + '" belum terdaftar di sheet PENGGUNA, jadi notifikasi tidak terkirim. Pakai nama persis seperti di sheet PENGGUNA.';
+    else if (picNew) {
+      var cc = { prio: prio, target: String(f.target || ''), rec: String(f.rec) };
+      if (notifyPic_(doc, cc, pic, u)) { set(cur._row, 'notif_waktu', now); set(cur._row, 'notif_dibaca', ''); notice = 'Notifikasi dikirim ke ' + pic.nama + '.'; }
+      else notice = 'Rekomendasi tersimpan, tetapi email ke ' + pic.nama + ' gagal terkirim. PIC tetap melihat tugas di menu CAPA.';
+    }
+    var res = apiCapaList(docId); res.notice = notice; return res;
+  });
+}
+function apiCapaDelete(docId, id) {
+  var u = user_(); mustWrite_(u);
+  return withLock_(function () {
+    var r = rows_('CAPA').filter(function (x) { return String(x.doc_id) === String(docId) && String(x.id) === String(id); })[0];
+    if (!r) throw new Error('Rekomendasi tidak ditemukan.');
+    sheet_('CAPA').deleteRow(r._row);
+    return apiCapaList(docId);
+  });
+}
+function apiCapaUpdate(docId, id, f) { // diisi auditee (atau auditor): status, progres, hasil tindak lanjut
+  var u = user_(), doc = findDoc_(docId);
+  return withLock_(function () {
+    var r = rows_('CAPA').filter(function (x) { return String(x.doc_id) === String(docId) && String(x.id) === String(id); })[0];
+    if (!r) throw new Error('Rekomendasi tidak ditemukan.');
+    if (!canFollow_(u, doc, capaFromRow_(r))) throw new Error('Akun ' + u.email + ' bukan PIC atau auditee cabang ' + doc.site + '. Minta admin mengisi kolom cabang di sheet PENGGUNA.');
+    var st = CAPA_ST.indexOf(f.status) >= 0 ? f.status : 'Open', pct = Math.max(0, Math.min(100, Math.round(Number(f.pct) || 0)));
+    if (st === 'Closed') pct = 100; else if (st === 'Open') pct = 0; else if (pct <= 0 || pct >= 100) pct = 50;
+    var end = st === 'Closed' ? (String(f.end || '') || dstr_(new Date())) : '', now = new Date(), sh = sheet_('CAPA');
+    var o = { status: st, progres: pct, selesai: end, hasil: String(f.result || '').slice(0, 4000), komentar: String(f.comment || '').slice(0, 2000),
+              auditee_oleh: u.email, auditee_waktu: now, diubah: now, diubah_oleh: u.email };
+    Object.keys(o).forEach(function (k) { sh.getRange(r._row, COLS.CAPA.indexOf(k) + 1).setValue(o[k]); });
+    return apiCapaList(docId);
+  });
+}
+
+/** Kirim ulang email ke PIC (auditor). */
+function apiCapaNotify(docId, id) {
+  var u = user_(); mustWrite_(u);
+  return withLock_(function () {
+    var doc = findDoc_(docId), r = rows_('CAPA').filter(function (x) { return String(x.doc_id) === String(docId) && String(x.id) === String(id); })[0];
+    if (!r) throw new Error('Rekomendasi tidak ditemukan.');
+    var pic = resolvePic_(r.pic_email || r.owner);
+    if (!pic) throw new Error('PIC belum terdaftar di sheet PENGGUNA. Isi nama PIC sesuai sheet PENGGUNA lalu simpan.');
+    var c = capaFromRow_(r);
+    if (!notifyPic_(doc, { prio: c.prio, target: c.target, rec: c.rec }, pic, u)) throw new Error('Email gagal terkirim. Cek izin email aplikasi.');
+    var sh = sheet_('CAPA'); sh.getRange(r._row, COLS.CAPA.indexOf('notif_waktu') + 1).setValue(new Date()); sh.getRange(r._row, COLS.CAPA.indexOf('pic_email') + 1).setValue(pic.email);
+    var res = apiCapaList(docId); res.notice = 'Notifikasi dikirim ke ' + pic.nama + '.'; return res;
+  });
+}
+
+/* ---- lampiran CAPA: foto atau file, slot "sebelum" (auditor) dan "sesudah" (PIC/auditee/auditor) ---- */
+var CAPA_MAXFILES = 5, CAPA_MAXBYTES = 8 * 1024 * 1024;
+function slotCol_(slot) { if (slot !== 'sebelum' && slot !== 'sesudah') throw new Error('Slot lampiran tidak dikenal.'); return slot; }
+function slotAllowed_(u, doc, c, slot) { return slot === 'sebelum' ? isAuditor_(u) : (isAuditor_(u) || canFollow_(u, doc, c)); }
+function apiCapaUpload(docId, id, slot, name, mime, dataUrl, thumb) {
+  var u = user_(); slotCol_(slot);
+  return withLock_(function () {
+    var doc = findDoc_(docId), r = rows_('CAPA').filter(function (x) { return String(x.doc_id) === String(docId) && String(x.id) === String(id); })[0];
+    if (!r) throw new Error('Rekomendasi tidak ditemukan.');
+    if (!slotAllowed_(u, doc, capaFromRow_(r), slot)) throw new Error('Akun ini tidak boleh menambah lampiran "' + slot + '".');
+    var list = jlist_(r[slot]); if (list.length >= CAPA_MAXFILES) throw new Error('Maksimal ' + CAPA_MAXFILES + ' lampiran per bagian.');
+    var b64 = String(dataUrl).split(',')[1] || '', bytes = Utilities.base64Decode(b64);
+    if (bytes.length > CAPA_MAXBYTES) throw new Error('File terlalu besar (maks 8 MB).');
+    var root = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FOLDER_ID'));
+    var it = root.getFoldersByName(doc.no), f1 = it.hasNext() ? it.next() : root.createFolder(doc.no);
+    var it2 = f1.getFoldersByName('CAPA'), folder = it2.hasNext() ? it2.next() : f1.createFolder('CAPA');
+    var clean = String(name || 'lampiran').replace(/[^\w.\- ]+/g, '_').slice(0, 80), ct = String(mime || 'application/octet-stream').slice(0, 100);
+    var file = folder.createFile(Utilities.newBlob(bytes, ct, doc.no + '_CAPA' + r.no + '_' + slot + '_' + Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyyMMdd-HHmmss') + '_' + clean));
+    var th = String(thumb || ''); if (th.length > 5000) th = '';
+    list.push({ id: file.getId(), url: file.getUrl(), name: clean, mime: ct, th: th, by: u.email });
+    sheet_('CAPA').getRange(r._row, COLS.CAPA.indexOf(slot) + 1).setValue(JSON.stringify(list));
+    return { list: list };
+  });
+}
+function apiCapaFileDel(docId, id, slot, fileId) {
+  var u = user_(); slotCol_(slot);
+  return withLock_(function () {
+    var doc = findDoc_(docId), r = rows_('CAPA').filter(function (x) { return String(x.doc_id) === String(docId) && String(x.id) === String(id); })[0];
+    if (!r) throw new Error('Rekomendasi tidak ditemukan.');
+    if (!slotAllowed_(u, doc, capaFromRow_(r), slot)) throw new Error('Akun ini tidak boleh mengubah lampiran "' + slot + '".');
+    var list = jlist_(r[slot]).filter(function (q) { if (q.id !== fileId) return true; try { DriveApp.getFileById(q.id).setTrashed(true); } catch (e) {} return false; });
+    sheet_('CAPA').getRange(r._row, COLS.CAPA.indexOf(slot) + 1).setValue(JSON.stringify(list));
+    return { list: list };
+  });
 }
