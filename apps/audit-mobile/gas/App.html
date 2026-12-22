@@ -21,7 +21,7 @@ const ICON = { // satu ikon garis per layanan (tanpa pustaka ikon dari luar)
   MONITORING: SV('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 12l3-3 3 2 4-4M8 20h8M12 16v4"/>'),
   TIMBANG: SV('<path d="M12 4v16M6 20h12M5 8h14"/><path d="M5 8l-2 6a3 3 0 006 0zM19 8l-2 6a3 3 0 006 0z"/>')
 };
-const TINT = {EXPORT:'sky', IMPORT:'lav', TRUCKING:'teal', DC:'vio', AREA:'pink', CY:'slate', MULTIMODE:'teal', MONITORING:'sky', TIMBANG:'lav'}; // hiasan, bukan status
+const TINT = {EXPORT:'sky', IMPORT:'vio', TRUCKING:'mint', DC:'amber', AREA:'pink', CY:'peach', MULTIMODE:'lime', MONITORING:'teal', TIMBANG:'slate'}; // hiasan, bukan status
 const CHEV = SV('<path d="M9 6l6 6-6 6"/>', 20).replace('<svg ', '<svg class="chev" ');
 const initials = u => String(u.nama || u.email).split(/[\s.@]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
 
@@ -144,17 +144,27 @@ window.addEventListener('beforeunload', e => { if (inflight || Object.keys(Q).le
 
 /* ---------- navigasi ---------- */
 function go(v, push){
-  if (['layanan','isi','ringkasan','ba'].includes(v) && !S.D) v = 'dokumen';
+  if (['layanan','isi','ringkasan','ba','setuju'].includes(v) && !S.D) v = 'dokumen';
   if (v === 'isi' && !curPart()) v = 'layanan';
   S.view = v;
-  document.querySelectorAll('.nav a[data-v], .bnav a[data-v]').forEach(a => a.classList.toggle('on', a.dataset.v === v || (['layanan','isi','ringkasan','ba'].includes(v) && a.dataset.v === 'dokumen') || (v === 'capadoc' && a.dataset.v === 'capa')));
+  document.querySelectorAll('.nav a[data-v], .bnav a[data-v]').forEach(a => a.classList.toggle('on', a.dataset.v === v || (['layanan','isi','ringkasan','ba','setuju'].includes(v) && a.dataset.v === 'dokumen') || (v === 'capadoc' && a.dataset.v === 'capa')));
   document.body.classList.toggle('focus', v === 'isi'); // bar bawah disembunyikan saat mengisi langkah
-  ({dokumen:vDocs, layanan:vParts, isi:vFill, ringkasan:vSum, ba:vBA, bantuan:vHelp, dashboard:vDash, capa:vCapa, capadoc:vCapaDoc})[v]();
+  ({dokumen:vDocs, layanan:vParts, isi:vFill, ringkasan:vSum, ba:vBA, setuju:vSetuju, bantuan:vHelp, dashboard:vDash, capa:vCapa, capadoc:vCapaDoc})[v]();
   if (v !== 'isi') window.scrollTo(0, 0);
   if (push !== false) try { google.script.history.push({v}, {}, v); } catch(e){}
 }
 const curPart = () => S.D && parts(S.D.doc).find(p => p.key === S.part);
-function loading(msg){ $('#view').innerHTML = `<div class="loading">${esc(msg || 'Memuat…')}</div>`; }
+function loading(msg){ $('#view').innerHTML = `<div class="loading" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><b>Mohon tunggu…</b><small>${esc(msg || 'Memuat…')}</small></div>`; }
+let NAVT = 0;
+const NAVMSG = {dashboard:'Membuka dashboard…', dokumen:'Membuka dokumen audit…', capa:'Membuka CAPA…', bantuan:'Membuka bantuan…'};
+function navTo(v){ // klik menu: respons instan, jeda singkat dengan tulisan "Mohon tunggu…", lalu pindah
+  const tok = ++NAVT;
+  document.querySelectorAll('.nav a[data-v], .bnav a[data-v]').forEach(a => a.classList.toggle('on', a.dataset.v === v));
+  if (v === 'dashboard') DB.open = null;
+  try { navigator.vibrate && navigator.vibrate(6); } catch(_){}
+  loading(NAVMSG[v] || 'Membuka…'); window.scrollTo(0, 0);
+  setTimeout(() => { if (tok === NAVT) go(v); }, 450);
+}
 function failView(e, retry){
   $('#view').innerHTML = `<div class="err">${esc(e.message)}</div><div class="row" style="justify-content:flex-start"><button class="btn" id="retry" type="button">Coba lagi</button></div>`;
   $('#retry').onclick = retry;
@@ -174,23 +184,32 @@ async function refreshDoc(){ // ambil isian auditor lain tanpa membuang antrean 
 
 /* ---------- daftar dokumen ---------- */
 const SEARCH_ICO = SV('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>', 20).replace('<svg ', '<svg class="sico" ');
-let DQ = {q:'', st:'all', site:'all'};
+let DQ = {q:'', st:'all', site:'all', tab:null};
+const IC_NOW = SV('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 22), IC_OLD = SV('<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10h14V9M10 13h4"/>', 22);
+const glassTabs = (cur, nNow, nOld, attr) => `<div class="gtabs" role="tablist" aria-label="Kelompok audit">
+  <button role="tab" type="button" class="${cur === 'now' ? 'on' : ''}" aria-selected="${cur === 'now'}" ${attr}="now">${IC_NOW}<span>Sedang berlangsung</span><em>${nNow}</em></button>
+  <button role="tab" type="button" class="${cur === 'old' ? 'on' : ''}" aria-selected="${cur === 'old'}" ${attr}="old">${IC_OLD}<span>Audit Half Year</span><em>${nOld}</em></button></div>`;
+const selBox = (id, label, opts, val) => `<label class="sel"><span>${label}</span><select id="${id}">${opts.map(([k, l]) => `<option value="${esc(k)}" ${k === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
 async function vDocs(){
   loading('Memuat dokumen audit…');
   try { await drain(); } catch(e){}
   try { const r = await API('apiBootstrap'); S.user = r.user; S.docs = r.docs; S.staff = r.staff || []; S.nextNo = r.nextNo; showUser(); setBadges(); }
   catch(e){ return failView(e, vDocs); }
   if (S.view !== 'dokumen') return;
+  const byUpd = (a,b) => (b.upd||0) - (a.upd||0);
   const row = d => {
     const s = site(d.site), t = d.sum, pr = t.total ? Math.round(t.done/t.total*100) : 0, pct = (t.C+t.NC) ? t.C/(t.C+t.NC) : null;
     return `<button class="doc" data-doc="${esc(d.id)}" type="button">
-      <span class="tile">${esc(d.site)}</span>
+      <span class="tile tn-${siteTint(d.site)}">${esc(d.site)}</span>
       <span class="dmain"><span class="dtop"><span class="no">${esc(d.no)}</span>${isMdn(d) ? '<span class="pill p-mdn">SOP Medan</span>' : ''}<span class="pill ${d.status === 'final' ? 'p-final">Final' : 'p-draft">Draft'}</span></span>
         <span class="meta"><span><b>${esc(s ? s.name : d.site)}</b></span><span>${fmtDate(d.date)}</span>
           <span>${t.done + '/' + t.total + ' langkah'}</span><span>Compliance ${pctTxt(pct)}</span><span class="ld">${esc(d.leadName || '')}</span></span></span>
       ${CHEV}
       <span class="bar">${barI(pr)}</span></button>`; };
-  const byUpd = (a,b) => (b.upd||0) - (a.upd||0);
+  const rowArc = d => { const s = site(d.site), p = pctOf(d); // arsip: ringkas, hanya cabang, nomor audit, dan % Compliance
+    return `<button class="doc arc" data-doc="${esc(d.id)}" type="button"><span class="tile tn-${siteTint(d.site)}">${esc(d.site)}</span>
+      <span class="dmain"><span class="dtop"><b class="cab">${esc(s ? s.name : d.site)}</b></span><span class="meta"><span>${esc(d.no)}</span></span></span>
+      <span class="val">${pctTxt(p)}</span></button>`; };
   const sitesIn = [...new Set(S.docs.map(d => d.site))];
   const hay = d => [d.no, d.site, (site(d.site)||{}).name, d.leadName, d.status === 'final' ? 'final' : 'draft', fmtDate(d.date)].join(' ').toLowerCase();
   const match = d => (DQ.st === 'all' || (DQ.st === 'nc' ? d.sum.NC > 0 : d.status === DQ.st)) && (DQ.site === 'all' || d.site === DQ.site)
@@ -198,26 +217,31 @@ async function vDocs(){
   const listHtml = () => {
     const now = S.docs.filter(d => !isHist(d) && match(d)).sort(byUpd), old = S.docs.filter(d => isHist(d) && match(d)).sort((a,b) => String(a.no).localeCompare(String(b.no)));
     const filtered = DQ.q || DQ.st !== 'all' || DQ.site !== 'all';
-    return `<section class="sec"><div class="thead">Sedang berjalan <span class="cnt">${now.length}</span></div>
-      <div class="docs">${now.map(row).join('') || `<div class="empty">${filtered ? 'Tidak ada dokumen yang cocok.' : 'Belum ada audit baru.'}</div>`}</div></section>
-    <section class="sec"><div class="thead">Arsip Juli sampai September 2026 <span class="cnt">${old.length}</span></div>
-      <div class="docs">${old.map(row).join('') || `<div class="empty">${filtered ? 'Tidak ada dokumen yang cocok.' : 'Arsip belum diimpor. Admin perlu menjalankan setup() sekali lagi.'}</div>`}</div></section>`; };
-  const chipRow = () => [['all','Semua'],['draft','Draft'],['final','Final'],['nc','Ada NC']].map(([k,l]) => `<button class="chip ${DQ.st === k ? 'on' : ''}" data-st="${k}" type="button">${l}</button>`).join('')
-    + (sitesIn.length > 1 ? '<span class="vsep"></span>' + [['all','Semua cabang'], ...sitesIn.map(c => [c, c])].map(([k,l]) => `<button class="chip ${DQ.site === k ? 'on' : ''}" data-site="${esc(k)}" type="button">${esc(l)}</button>`).join('') : '');
+    if (!DQ.tab) DQ.tab = S.docs.some(d => !isHist(d)) ? 'now' : 'old';
+    const tabs = glassTabs(DQ.tab, now.length, old.length, 'data-tab');
+    const list = DQ.tab === 'now'
+      ? `<div class="docs">${now.map(row).join('') || `<div class="empty">${filtered ? 'Tidak ada dokumen yang cocok.' : 'Belum ada audit yang sedang berlangsung.'}</div>`}</div>`
+      : `<div class="docs">${old.map(rowArc).join('') || `<div class="empty">${filtered ? 'Tidak ada dokumen yang cocok.' : 'Arsip belum diimpor. Admin perlu menjalankan setup() sekali lagi.'}</div>`}</div>`;
+    return tabs + `<div class="tabpane" key="${DQ.tab}">${list}</div>`; };
+  const filterBar = () => '<div class="fsel" id="dchips">' + selBox('dSt', 'Status', [['all','Semua status'],['draft','Draft'],['final','Final'],['nc','Ada NC']], DQ.st)
+    + (sitesIn.length > 1 ? selBox('dSite', 'Cabang', [['all','Semua cabang'], ...sitesIn.map(c => [c, ((site(c) || {}).name) || c])], DQ.site) : '') + '</div>';
   $('#view').innerHTML = `
     <div class="ph"><div><h1>Dokumen Audit</h1></div>
       ${canWrite() ? '<button class="btn pri go" id="newBtn" type="button">Buat dokumen audit</button>' : ''}</div>
-    ${S.docs.filter(d => !isHist(d) && isBH(d) && d.bhEmail && !d.conf).map(d => `<div class="card pad confbanner"><div><b>Menunggu konfirmasi Anda</b><br><small>${esc(d.no)} · ${esc((site(d.site) || {}).name || d.site)} · ${fmtDate(d.date)}. Auditor: ${esc([d.leadName].concat((d.members || []).map(m => m.nama)).join(', '))}</small></div><button class="btn pri sm" type="button" data-confirm="${esc(d.id)}">Konfirmasi</button></div>`).join('')}
+    ${S.docs.filter(d => !isHist(d) && isBH(d) && d.bhEmail && !d.conf && !d.rejAt).map(d => `<div class="card pad confbanner"><div><b>Jadwal audit menunggu persetujuan Anda</b><br><small>${esc(d.no)} · ${esc((site(d.site) || {}).name || d.site)} · ${fmtDate(d.date)}. Auditor: ${esc([d.leadName].concat((d.members || []).map(m => m.nama)).join(', '))}</small></div><button class="btn pri sm" type="button" data-confirm="${esc(d.id)}">Tinjau dan setujui</button></div>`).join('')}
+    ${S.docs.filter(d => !isHist(d) && baMine(d, baState(d)).length && baState(d).st === 'review').map(d => `<div class="card pad confbanner"><div><b>Berita Acara menunggu persetujuan Anda</b><br><small>${esc(baState(d).no)} · ${esc((site(d.site) || {}).name || d.site)} · ${fmtDate(d.date)}</small></div><button class="btn pri sm" type="button" data-baopen="${esc(d.id)}">Tinjau dan setujui</button></div>`).join('')}
+    ${(() => { const c = S.docs.filter(d => !isHist(d) && d.status !== 'final' && isMem(d)).sort(byUpd)[0]; if (!c) return '';
+      const t = c.sum, pr = t.total ? Math.round(t.done / t.total * 100) : 0, left = t.total - t.done;
+      return `<div class="hero2"><div><small>Lanjutkan audit</small><b>${esc((site(c.site) || {}).name || c.site)} · ${esc(c.no)}</b><span class="sb">${left > 0 ? 'Tinggal ' + left + ' langkah lagi' : 'Semua langkah terisi, tinggal dikunci'} · ${fmtDate(c.date)}</span></div>${ring(pr, 64)}<button class="btn amber go" type="button" data-doc="${esc(c.id)}">${t.done ? 'Lanjutkan' : 'Mulai'}</button></div>`; })()}
     ${canWrite() ? '' : `<div class="err">${esc(S.user.email)} belum terdaftar sebagai auditor, jadi Anda hanya bisa melihat. Minta admin menambahkan email ini di sheet PENGGUNA.</div>`}
     <div class="searchbar">${SEARCH_ICO}<input id="dq" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Cari nomor, cabang, auditor, tanggal" aria-label="Cari dokumen audit" value="${esc(DQ.q)}"><button class="sclear" id="dqx" type="button" aria-label="Hapus pencarian" ${DQ.q ? '' : 'hidden'}>×</button></div>
-    <div class="chips fchips" id="dchips" aria-label="Saring dokumen">${chipRow()}</div>
+    ${filterBar()}
     <div id="dlist">${listHtml()}</div>
 `;
-  const bindDocs = () => document.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { S.part = null; openDoc(b.dataset.doc); });
-  const redo = () => { $('#dlist').innerHTML = listHtml(); $('#dchips').innerHTML = chipRow(); $('#dqx').hidden = !DQ.q; bindDocs(); bindChips(); };
-  const bindChips = () => {
-    document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { DQ.st = b.dataset.st; redo(); });
-    document.querySelectorAll('[data-site]').forEach(b => b.onclick = () => { DQ.site = b.dataset.site; redo(); }); };
+  const bindDocs = () => { document.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { S.part = null; openDoc(b.dataset.doc); });
+    document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { if (DQ.tab === b.dataset.tab) return; DQ.tab = b.dataset.tab; try { navigator.vibrate && navigator.vibrate(6); } catch(_){} redo(); }); };
+  const redo = () => { $('#dlist').innerHTML = listHtml(); $('#dqx').hidden = !DQ.q; bindDocs(); };
+  const bindChips = () => { $('#dSt').onchange = e => { DQ.st = e.target.value; redo(); }; const ds = $('#dSite'); if (ds) ds.onchange = e => { DQ.site = e.target.value; redo(); }; };
   $('#dq').oninput = e => { DQ.q = e.target.value; redo(); };
   $('#dqx').onclick = () => { DQ.q = ''; $('#dq').value = ''; redo(); $('#dq').focus(); };
   bindChips();
@@ -357,26 +381,63 @@ function notifPopup(pv, okLabel, onSend){
   $('#ccSend').onclick = async () => { const btn = $('#ccSend'), lab = btn.textContent; btn.disabled = true; btn.textContent = 'Mengirim…'; $('#ccErr').hidden = true;
     try { await onSend(cur().join(', ')); close(); } catch(err){ $('#ccErr').textContent = err.message || String(err); $('#ccErr').hidden = false; btn.disabled = false; btn.textContent = lab; } };
 }
-async function confirmDoc(id){
-  try { const r = await API('apiConfirmDoc', id); toast('Terima kasih, notifikasi audit sudah Anda konfirmasi'); if (S.D && S.D.doc.id === id){ S.D = r; go(S.view); } else go('dokumen'); }
-  catch(e){ toast(e.message || String(e)); }
+const fmtAt = ms => { const t = new Date(ms), p = n => String(n).padStart(2, '0'); return `${t.getDate()} ${MON[t.getMonth()]} ${t.getFullYear()} ${p(t.getHours())}.${p(t.getMinutes())}`; };
+function vSetuju(){
+  const d = S.D.doc, s = site(d.site), bh = isBH(d), hist = isHist(d);
+  const sops = (d.sop || []).filter(x => x.ya).map(x => `<tr><td>${esc(x.no)}</td><td>${esc(x.judul)}</td></tr>`).join('');
+  const team = [d.leadName].concat((d.members || []).map(m => m.nama)).join(', ');
+  let act;
+  if (hist || !d.bhEmail) act = '<div class="alert">Dokumen ini tidak memerlukan persetujuan jadwal.</div>';
+  else if (d.conf) act = `<div class="card pad okbox"><b>Jadwal sudah disetujui</b><span>oleh ${esc(d.confBy || d.bhName)} pada ${fmtAt(d.conf)}.</span></div>`;
+  else if (!bh) act = `<div class="alert">Menunggu persetujuan Branch Head (${esc(d.bhName)}).${d.rejAt ? ' Jadwal ditolak: “' + esc(d.rejReason) + '”.' : ''}</div>`;
+  else if (d.rejAt) act = `<div class="alert">Anda menolak jadwal ini (${fmtAt(d.rejAt)}): “${esc(d.rejReason)}”. Auditor akan mengubah jadwal dan mengirim notifikasi baru.</div>`;
+  else act = `<div class="card pad" id="stjAct" style="display:flex;flex-direction:column;gap:12px"><b>Persetujuan Branch Head</b>
+      <span style="color:var(--muted)">Dengan menyetujui, Anda menyatakan audit on-site akan dilaksanakan sesuai jadwal di atas. Persetujuan tercatat atas akun ${esc(S.user.email)} dan waktu penekanan tombol.</span>
+      <div id="stjErr"></div><div class="row" style="justify-content:flex-start;gap:10px"><button class="btn pri go" id="stjOk" type="button">Setujui jadwal</button><button class="btn" id="stjNo" type="button">Tolak / minta jadwal ulang</button></div></div>`;
+  $('#view').innerHTML = `
+    <div class="crumb"><a href="#" data-go="dokumen">Dokumen audit</a><span>/</span><span>Persetujuan jadwal</span></div>
+    <div class="colhero ${d.conf ? 'sk' : ''}"><small>${d.conf ? 'Sudah disetujui' : 'Perlu tindakan Anda'}</small><h1>${d.conf ? 'Jadwal audit sudah disetujui' : 'Setujui jadwal audit ' + esc(s.name) + '?'}</h1><p>${esc(d.no)} · ${fmtDate(d.date)}</p></div>
+    <div class="card pad dochead">
+      <div class="kv"><small>Tanggal audit</small><b>${fmtDate(d.date)}</b></div>
+      <div class="kv"><small>Periode dicakup</small><b>${esc(d.periode || '–')}</b></div>
+      <div class="kv"><small>Departemen</small><b>${esc(d.dept || '–')}</b></div>
+      <div class="kv"><small>${esc(d.kepJab || 'Kepala departemen')}</small><b>${esc(d.kepNama || '–')}</b></div>
+      <div class="kv"><small>Tim auditor</small><b>${esc(team)}</b></div>
+      <div class="kv"><small>Branch Head</small><b>${esc(d.bhName || '–')}</b></div></div>
+    ${sops ? `<div class="card tbl"><div class="thead" style="padding:14px 16px 4px">SOP yang diaudit</div><table><thead><tr><th>No. SOP</th><th>Judul</th></tr></thead><tbody>${sops}</tbody></table></div>` : ''}
+    ${act}`;
+  const ok = $('#stjOk'), no = $('#stjNo');
+  if (ok) ok.onclick = async () => { ok.disabled = true; ok.textContent = 'Menyimpan…';
+    try { S.D = await API('apiConfirmDoc', d.id); celebrate('Jadwal disetujui!', 'Terima kasih. Persetujuan Anda sudah tercatat dan tim auditor diberi tahu.'); vSetuju(); }
+    catch(e){ $('#stjErr').innerHTML = `<div class="err">${esc(e.message)}</div>`; ok.disabled = false; ok.textContent = 'Setujui jadwal'; } };
+  if (no) no.onclick = () => { $('#stjAct').innerHTML = `<b>Tolak / minta jadwal ulang</b><label for="stjWhy" style="font-size:12.5px;font-weight:600">Alasan atau jadwal yang diusulkan</label>
+      <textarea class="in" id="stjWhy" rows="4" maxlength="1000" placeholder="Contoh: pada tanggal tersebut gudang libur, usul 12–13 Januari"></textarea><div id="stjErr"></div>
+      <div class="row" style="justify-content:flex-start;gap:10px"><button class="btn" id="stjBack" type="button">Batal</button><button class="btn solid" id="stjSend" type="button">Kirim penolakan</button></div>`;
+    $('#stjBack').onclick = vSetuju;
+    $('#stjSend').onclick = async () => { const b = $('#stjSend'); b.disabled = true; b.textContent = 'Mengirim…';
+      try { S.D = await API('apiRejectDoc', d.id, $('#stjWhy').value); toast('Penolakan terkirim ke tim auditor'); vSetuju(); }
+      catch(e){ $('#stjErr').innerHTML = `<div class="err">${esc(e.message)}</div>`; b.disabled = false; b.textContent = 'Kirim penolakan'; } }; };
 }
 async function resendDoc(id){
   try { const pv = await API('apiPreviewNotif', null, id);
     notifPopup(pv, 'Kirim ulang notifikasi', async cc => { const r = await API('apiResendConfirm', id, cc); if (S.D && S.D.doc.id === id) S.D = r; toast(r.notice || 'Notifikasi dikirim'); go(S.view); }); }
   catch(e){ toast(e.message || String(e)); }
 }
+document.addEventListener('click', e => { // umpan balik instan saat memilih C / NC / N/A
+  const sb = e.target.closest('.seg button'); if (sb && !sb.disabled){ try { navigator.vibrate && navigator.vibrate(8); } catch(_){} sb.classList.remove('pop'); void sb.offsetWidth; sb.classList.add('pop'); }
+});
 document.addEventListener('click', e => {
   const c = e.target.closest('[data-cover]'), k = e.target.closest('[data-confirm]'), r = e.target.closest('[data-resend]');
   if (c){ e.preventDefault(); const d = (S.D && S.D.doc.id === c.dataset.cover) ? S.D.doc : S.docs.find(x => x.id === c.dataset.cover); if (d) openCover(d); }
-  else if (k){ e.preventDefault(); confirmDoc(k.dataset.confirm); }
+  else if (k){ e.preventDefault(); if (S.D && S.D.doc.id === k.dataset.confirm) go('setuju'); else openDoc(k.dataset.confirm, 'setuju'); }
+  else if (e.target.closest('[data-baopen]')){ e.preventDefault(); openDoc(e.target.closest('[data-baopen]').dataset.baopen, 'ba'); }
   else if (r){ e.preventDefault(); resendDoc(r.dataset.resend); }
 });
 
 /* ---------- bagian dalam dokumen ---------- */
 function bhStatus(d){
   if (isHist(d) || !d.bhEmail) return '';
-  return d.conf ? `<span class="pill p-final">Dikonfirmasi ${fmtDate(new Date(d.conf).toString())}</span>` : '<span class="pill p-draft">Menunggu konfirmasi</span>';
+  return d.conf ? `<span class="pill p-final">Disetujui ${fmtDate(new Date(d.conf).toString())}</span>` : d.rejAt ? '<span class="pill p-crit">Jadwal ditolak</span>' : '<span class="pill p-draft">Menunggu persetujuan</span>';
 }
 function docHead(){
   const d = S.D.doc, s = site(d.site), hist = isHist(d);
@@ -390,27 +451,56 @@ function docHead(){
     <div class="kv"><small>Lead auditor</small><b>${esc(d.leadName || '–')}</b></div>
     ${d.members && d.members.length ? `<div class="kv"><small>Anggota auditor</small><b>${esc(d.members.map(m => m.nama).join(', '))}</b></div>` : ''}
     ${d.bhName ? `<div class="kv"><small>Branch Head</small><b>${esc(d.bhName)}</b>${bhStatus(d)}</div>` : ''}
+    ${!hist && d.rejAt && !d.conf ? `<div class="alert full">Branch Head menolak jadwal: “${esc(d.rejReason)}”. Ubah jadwal di Cover bila perlu, lalu kirim ulang notifikasi.</div>` : ''}
     ${hist ? '' : `<div class="kv full dhact">
       <button class="btn sm" type="button" data-cover="${esc(d.id)}">Cover</button>
-      ${needConf && isBH(d) ? `<button class="btn pri sm" type="button" data-confirm="${esc(d.id)}">Konfirmasi sebagai Branch Head</button>` : ''}
+      ${needConf && isBH(d) ? `<button class="btn pri sm" type="button" data-confirm="${esc(d.id)}">Tinjau dan setujui jadwal</button>` : ''}
       ${needConf && (isLead(d) || (S.user && S.user.peran === 'admin')) && d.status !== 'final' ? `<button class="btn sm" type="button" data-resend="${esc(d.id)}">Kirim ulang notifikasi</button>` : ''}</div>`}
     </div>`;
+}
+const SITE_TINT = ['amber','sky','mint','vio','pink','peach','lime','teal'];
+const siteTint = c => SITE_TINT[[...String(c)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % SITE_TINT.length];
+function ring(pr, size){ // cincin progres: tujuan terlihat dekat (goal-gradient)
+  const s = size || 58, r = s / 2 - 6, c = 2 * Math.PI * r, off = c * (1 - Math.max(0, Math.min(100, pr)) / 100);
+  return `<svg class="ringsvg" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" role="img" aria-label="Progres ${pr}%"><circle class="tr" cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke-width="6"/>
+    <circle class="pg" cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 ${s/2} ${s/2})"/>
+    <text x="50%" y="50%" text-anchor="middle" dominant-baseline="central">${pr}%</text></svg>`; }
+const PALETTE = ['#FFB81C','#1EA7F0','#74DDB8','#BDAEFF','#FFAECF','#12152B'];
+function celebrate(msg, sub){ // momen puncak (peak-end): layar penuh berwarna, satu tombol
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const old = document.querySelector('.cel'); if (old) old.remove();
+  const col = ['#B6F500', '#FFE600', '#FF5E93', '#3EC1FF'][Math.floor(Math.random() * 4)];
+  const el = document.createElement('div'); el.className = 'cel'; el.style.setProperty('--cc', col);
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-live', 'polite');
+  el.innerHTML = `<div class="cb"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2>${esc(msg || 'Selesai!')}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}<button class="btn" type="button">Lanjut</button>`;
+  document.body.appendChild(el);
+  const close = () => { el.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  el.querySelector('button').onclick = close; document.addEventListener('keydown', onKey); el.querySelector('button').focus();
+  if (reduce) return;
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  try { navigator.vibrate && navigator.vibrate([12, 40, 12]); } catch(e){}
+  const box = document.createElement('div'); box.className = 'confetti';
+  for (let i = 0; i < 34; i++){ const p = document.createElement('i'); p.style.left = Math.random() * 100 + '%'; p.style.background = PALETTE[i % PALETTE.length];
+    p.style.animationDelay = (Math.random() * .35) + 's'; p.style.transform = 'rotate(' + Math.round(Math.random() * 360) + 'deg)'; box.appendChild(p); }
+  document.body.appendChild(box); setTimeout(() => box.remove(), 2200);
 }
 const prevPic = (d, key) => { const h = S.docs.filter(x => x.site === d.site && x.id !== d.id && x.picSvc && x.picSvc[key]).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]; return h ? {name: h.picSvc[key], no: h.no, date: h.date} : null; };
 function vParts(){
   const d = S.D.doc, s = site(d.site);
   const cards = parts(d).map(p => { const t = stats(p), pr = t.total ? Math.round(t.done/t.total*100) : 0;
     const never = sheetOf(d.site, p.sheet).items.every(i => (prevOf(i,p).g || 'P') === 'P');
-    return `<button class="part" data-part="${p.key}" type="button">
-      <span class="ptile tn-${TINT[p.sheet] || 'lav'}">${ICON[p.sheet] || ICON.EXPORT}</span>
-      <span class="pmain"><b class="ptitle">${esc(p.label)}</b><span class="psub">${t.done + '/' + t.total + ' langkah · Comply ' + pctTxt(t.pct)}</span>${(d.picSvc || {})[p.key] ? `<span class="psub">PIC auditee: ${esc(d.picSvc[p.key])}</span>` : ''}</span>
-      ${CHEV}
-      ${never ? '<span class="pill p-opt pn">Belum pernah diaudit</span>' : ''}
-      <span class="bar">${barI(pr)}</span>
-      ${t.need ? `<span class="warn">${t.need} NC belum ada temuan</span>` : ''}</button>`; }).join('');
+    const left = t.total - t.done, stt = t.total && !left ? ['Selesai', 's2'] : t.done ? ['Berjalan', 's1'] : ['Belum mulai', 's0'];
+    return `<button class="part tn-${TINT[p.sheet] || 'lav'}" data-part="${p.key}" type="button">
+      <span class="ptop"><span class="ptile">${ICON[p.sheet] || ICON.EXPORT}</span><span class="pill pstat ${stt[1]}">${stt[0]}</span></span>
+      <span class="pmain"><b class="ptitle">${esc(p.label)}</b>
+        <span class="psub">${!left ? 'Semua langkah terisi' : t.done ? 'Tinggal ' + left + ' langkah lagi' : t.total + ' langkah'} · Comply ${pctTxt(t.pct)}</span>
+        ${(d.picSvc || {})[p.key] ? `<span class="psub">PIC auditee: ${esc(d.picSvc[p.key])}</span>` : ''}</span>
+      <span class="ring">${ring(pr)}</span>
+      ${never || t.need ? `<span class="pfoot2">${never ? '<span class="pill pn">Belum pernah diaudit</span>' : ''}${t.need ? `<span class="pill warn">${t.need} NC belum ada temuan</span>` : ''}</span>` : ''}</button>`; }).join('');
   $('#view').innerHTML = `
     <div class="crumb"><a href="#" data-go="dokumen">Dokumen audit</a><span>/</span><span>${esc(d.no)}</span></div>
-    <div class="ph"><div><h1>${esc(s.name)}</h1>${isHist(d) ? '<p>Arsip, hanya bisa dibaca.</p>' : ''}</div>
+    <div class="ph"><div><h1>${esc(s.name)}</h1></div>
       <button class="btn go" type="button" data-go="ringkasan">Lihat ringkasan</button>${isHist(d) ? '' : `<button class="btn" type="button" id="capaBtn">CAPA</button>`}</div>
     ${docHead()}
     <div class="parts">${cards}</div>`;
@@ -438,6 +528,7 @@ function vFill(){
   const d = S.D.doc, p = curPart(), {secs, items} = partItems(d, p), lock = isLocked();
   if (!secs.find(x => x.id === S.sec)) S.sec = secs[0].id;
   const t = stats(p), s = site(d.site);
+  S.cel = S.cel || {}; S.cel[d.id + '|' + p.key] = t.total > 0 && t.done === t.total; // sudah lengkap sejak dibuka: tidak dirayakan ulang
   const chips = secs.map(x => { const its = items.filter(i => i.s === x.id), dn = its.filter(i => isDone(ansOf(p,i.n))).length;
     return `<button class="chip ${x.id === S.sec ? 'on' : ''}" data-sec="${x.id}" type="button">${esc(x.id)} <span class="c">${dn}/${its.length}</span></button>`; }).join('');
   const sec = secs.find(x => x.id === S.sec);
@@ -449,7 +540,7 @@ function vFill(){
   const pr = t.total ? Math.round(t.done/t.total*100) : 0;
   const ix = secs.indexOf(sec), nx = secs[ix + 1];
   $('#view').innerHTML = `
-    <div class="sub"><div class="in2">
+    <div class="sub tn-${TINT[p.sheet] || 'lav'}"><div class="in2">
       <div class="subrow"><button class="iconbtn" data-go="layanan" aria-label="Kembali ke daftar layanan" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
         <div class="t"><b>${esc(p.label)} · ${esc(s.name)}</b><small id="subcount">${esc(d.no)} · ${t.done}/${t.total} langkah</small></div>
         <span class="saved" id="saved"></span></div>
@@ -464,7 +555,7 @@ function vFill(){
       ${[['all','Semua'],['todo','Belum lengkap'],['nc','Ada NC']].map(([k,l]) => `<button class="chip ${filt === k ? 'on' : ''}" data-f="${k}" type="button">${l}</button>`).join('')}</div>
     <div id="steps" style="display:flex;flex-direction:column;gap:12px">${list.map(i => stepCard(p, i, lock)).join('') || '<div class="card empty">Tidak ada langkah dengan saringan ini.</div>'}</div>
     ${nx ? `<button class="btn block go" id="nextSec" data-to="${nx.id}" type="button">Lanjut ke ${esc(nx.id)}: ${esc(nx.name)}</button>`
-         : `<button class="btn pri block" type="button" data-go="layanan">Kembali ke daftar layanan</button>`}`;
+         : `<button class="btn pri block" id="backSvc" type="button" data-go="layanan">${t.total && t.done === t.total ? 'Selesai, kembali ke daftar service' : 'Kembali ke daftar service'}</button>`}`;
   if (Object.keys(Q).length) setSaved('pending'); else if (S.D.doc.upd) setSaved('ok');
   document.querySelectorAll('[data-sec]').forEach(b => b.onclick = () => { S.sec = b.dataset.sec; vFill(); window.scrollTo(0,0); });
   const sp = $('#svcPic'); if (sp) sp.onchange = () => savePic(p, sp.value.trim());
@@ -486,7 +577,7 @@ function stepCard(p, i, lock){
     ? `<div class="prev"><span>Audit ${fmtDate(s.date)}:</span><span class="pill p-${pv.g}">${SHORT[pv.g]}</span>${pv.f ? `<q>${esc(pv.f)}</q>` : ''}</div>`
     : `<div class="prev"><span class="pill p-P">Belum pernah diaudit</span></div>`;
   const open = a.f || a.a || (a.ph && a.ph.length) || need;
-  return `<article class="card step ${isDone(a) ? 'done' : ''} ${need ? 'need' : ''}" id="st${i.n}">
+  return `<article class="card step st-${a.g || 'x'} ${isDone(a) ? 'done' : ''} ${need ? 'need' : ''}" id="st${i.n}">
     <div class="sh"><span class="num">${i.n}</span><div style="min-width:0"><div class="crit">${esc(i.c)}</div>
       <div class="sm"><span>PIC: ${esc(i.a)}</span><span>${esc(i.r)}</span><span>${CAT[i.k] || esc(i.k)}</span></div>
       ${a.by && a.t && !isHist(S.D.doc) ? `<div class="by">Diisi ${esc(String(a.by).split('@')[0])} · ${timeTxt(a.t)}</div>` : ''}</div></div>
@@ -532,6 +623,8 @@ function refreshStep(p, n){
   const t = stats(p);
   $('#subcount').textContent = `${S.D.doc.no} · ${t.done}/${t.total} langkah`;
   const spr = t.total ? Math.round(t.done/t.total*100) : 0; $('#subbar').style.width = spr + '%'; $('#subbar').style.background = barCol(spr);
+  S.cel = S.cel || {}; const ck = S.D.doc.id + '|' + p.key;
+  if (t.total && t.done === t.total){ if (!S.cel[ck]){ S.cel[ck] = true; celebrate(p.label + ' selesai!', 'Semua ' + t.total + ' langkah sudah terisi. Kerja bagus.'); } } else S.cel[ck] = false;
   const its = partItems(S.D.doc, p).items.filter(x => x.s === i.s), dn = its.filter(x => isDone(ansOf(p,x.n))).length;
   const ch = document.querySelector(`[data-sec="${i.s}"] .c`); if (ch) ch.textContent = `${dn}/${its.length}`;
 }
@@ -606,21 +699,38 @@ function vSum(){
   if (d.bhEmail && !d.conf) blockers.push(`Branch Head (${d.bhName}) belum mengonfirmasi notifikasi audit`);
   if (T.need) blockers.push(`${T.need} langkah NC belum ada temuan`);
   if (T.done < T.total) blockers.push(`${T.total - T.done} langkah belum diisi`);
+  const hist = isHist(d), p = K.pct, w = p == null ? 0 : Math.round(p * 100), st = TOTSTAT(p);
+  const prevD = !hist ? S.docs.find(x => isHist(x) && x.site === d.site) : null, pp = prevD ? pctOf(prevD) : null;
+  const gap = p == null ? null : (.89 - p) * 100;
+  const msg = hist ? '' : p == null ? 'Isi langkah audit untuk melihat nilai.' : gap <= 0 ? 'Target Meet Goals (89%) sudah tercapai. Pertahankan.' : 'Tinggal ' + gap.toFixed(1).replace('.', ',') + ' poin lagi menuju target Meet Goals (89%).';
+  const scard = r => { const pw = r.pct == null ? 0 : Math.round(r.pct * 100);
+    return `<div class="scard"><div class="sc-top"><b>${esc(r.label)}</b><span class="sc-pct">${pctTxt(r.pct)}</span></div>
+      <div class="dbar"><i style="--w:${pw}%;background:${barCol(pw)}"></i></div>
+      <div class="sc-meta"><span class="pill p-C">C ${r.C}</span><span class="pill ${r.NC ? 'p-NC' : 'p-NA'}">NC ${r.NC}</span><span class="pill p-NA">N/A ${r.NA}</span>${pillS(r.st)}</div></div>`; };
+  const reqs = [[!(d.bhEmail && !d.conf), 'Branch Head sudah mengonfirmasi jadwal'], [!T.need, 'Semua langkah NC punya temuan'], [T.done >= T.total, `Semua langkah terisi (${T.done}/${T.total})`]];
+  const okN = reqs.filter(x => x[0]).length;
   $('#view').innerHTML = `
     <div class="crumb"><a href="#" data-go="dokumen">Dokumen audit</a><span>/</span><a href="#" data-go="layanan">${esc(d.no)}</a><span>/</span><span>Ringkasan</span></div>
-    <div class="ph"><div><h1>Ringkasan ${esc(s.name)}</h1><p>% Compliance = Comply ÷ (Comply + Non Comply). N/A tidak dihitung.</p></div>${isHist(d) ? '' : '<button class="btn go" type="button" data-go="ba">Berita Acara</button>'}</div>
-    ${docHead()}
-    <div class="kpis">
-      <div class="card"><small>% Compliance</small><div class="big">${pctTxt(K.pct)}</div></div>
-      <div class="card"><small>Langkah diisi</small><div class="big">${K.done}<span style="font-size:15px;color:var(--muted)">/${K.total}</span></div></div>
-      <div class="card"><small>Non Comply</small><div class="big" style="color:var(--nc)">${K.NC}</div></div>
-      <div class="card"><small>N/A</small><div class="big">${K.NA}</div></div></div>
-    <div class="card tbl"><table><thead><tr><th>Services</th><th class="r">Total Item</th><th class="r">Comply</th><th class="r">Non Comply</th><th class="r">N/A</th><th class="r">% Compliance</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="ph"><div><h1>Ringkasan ${esc(s.name)}</h1></div>${hist ? '' : '<button class="btn go" type="button" data-go="ba">Berita Acara</button>'}</div>
+    <section class="bhero tn-${siteTint(d.site)}">
+      <div class="bh-top"><span class="tile">${esc(d.site)}</span><div><h1>${pctTxt(p)}</h1><small>% Compliance · ${esc(d.no)}</small></div></div>
+      <div class="bh-main"><div class="bst">${pillS(final || off || docStats().done === docStats().total ? st : ['Berjalan', 'p-draft'])}${pp != null ? deltaTxt(p, pp) : ''}</div>${ring(w, 92)}</div>
+      ${msg ? `<p class="bmsg">${esc(msg)}</p>` : ''}
+    </section>
+    <div class="dkpi kc kq">
+      <div class="card k-ok"><small>Comply</small><div class="big">${gt.C}</div></div>
+      <div class="card k-nc"><small>Non Comply</small><div class="big">${K.NC}</div></div>
+      <div class="card k-na"><small>N/A</small><div class="big">${K.NA}</div></div>
+      <div class="card k-pr"><small>Langkah diisi</small><div class="big">${K.done}<small>/${K.total}</small></div></div></div>
+    <section class="sec"><div class="thead">Hasil per service <span class="cnt">${srows.length}</span></div><div class="scards">${srows.map(scard).join('')}</div></section>
     ${catCard(d)}
-    <div class="card"><div class="thead">Non Comply (${ncs.length})</div><div class="nclist">${ncs.join('') || '<div><small>Belum ada NC.</small></div>'}</div></div>
+    <section class="sec nccard"><div class="thead">Non Comply <span class="cnt">${ncs.length}</span></div><div class="nclist">${ncs.join('') || '<div><small>Belum ada NC. Kerja bagus.</small></div>'}</div></section>
+    ${docHead()}
     <div id="lockBox">${final ? `<div class="locked">Dikunci ${fmtDate(new Date(d.locked).toString())} pukul ${timeTxt(d.locked)} oleh ${esc(d.lockedBy)}.</div>`
-      : !isMem(d) ? '' : `${blockers.length ? `<div class="alert">Belum bisa dikunci: ${blockers.join('; ')}.</div>` : ''}
-         <div class="row" style="margin-top:12px"><button class="btn pri" id="lockBtn" type="button" ${blockers.length ? 'disabled' : ''}>Kunci dokumen</button></div>`}</div>
+      : !isMem(d) ? '' : `<div class="card pad reqs"><b>Syarat kunci dokumen <span class="rq-n">${okN}/${reqs.length}</span></b>
+           <div class="rq-bar"><i style="width:${Math.round(okN / reqs.length * 100)}%"></i></div>
+           ${reqs.map(x => `<div class="rq ${x[0] ? 'ok' : ''}"><span class="rq-i">${x[0] ? '✓' : ''}</span>${esc(x[1])}</div>`).join('')}
+           <button class="btn pri block" id="lockBtn" type="button" ${blockers.length ? 'disabled' : ''}>${blockers.length ? 'Lengkapi syarat dulu' : 'Kunci dokumen'}</button></div>`}</div>
     ${isMem(d) ? `<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><b>Ekspor hasil</b>
       <span style="color:var(--muted)">File JSON di Drive, untuk arsip dan Gap Analysis.</span>
       <div id="expOut"></div><div class="row" style="justify-content:flex-start"><button class="btn" id="expBtn" type="button">Simpan JSON ke Drive</button></div></div>` : ''}`;
@@ -652,15 +762,23 @@ const longRange = v => { const p = String(v || '').split('/'), s = p[0], e = p[1
 const BA_RM = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 function baSops(d){ const l = (d.sop && d.sop.length) ? d.sop : ((site(d.site) || {}).cover || {}).sop || []; return l; }
 function baNcList(d){ const out = []; parts(d).forEach(p => partItems(d, p).items.forEach(i => { const a = ansOf(p, i.n); if (a.g === 'NC') out.push(`${p.label} no. ${i.n}: ${String(a.f || i.c).trim()}`); })); return out; }
+/* persetujuan berjenjang: level 1 PIC Operation dan HSE (paralel) -> level 2 Lead Auditor -> level 3 Branch Head. Harus sama dengan BA_ROLES di Code.gs */
+const BA_ROLES = [{k:'ops', lvl:1, label:'PIC Auditee Departemen Operation'}, {k:'hse', lvl:1, label:'PIC Auditee Departemen HSE'}, {k:'lead', lvl:2, label:'Lead Auditor'}, {k:'bh', lvl:3, label:'Branch Head'}];
+const baState = d => Object.assign({no:'', temuan:'', picOps:'', picOpsEmail:'', picHse:'', picHseEmail:'', st:'draft', lvl:1, ap:{}, rej:null, cc:''}, d.ba || {});
+const baWho = (d, b, k) => k === 'ops' ? {nama: b.picOps, email: b.picOpsEmail} : k === 'hse' ? {nama: b.picHse, email: b.picHseEmail} : k === 'lead' ? {nama: d.leadName, email: d.lead} : {nama: d.bhName, email: d.bhEmail};
+const baMine = (d, b) => b.st !== 'review' ? [] : BA_ROLES.filter(r => r.lvl === b.lvl && !(b.ap || {})[r.k] && String(baWho(d, b, r.k).email || '').toLowerCase() === meEm());
 function baHtml(d, f){
   const {srows, gt} = sumData(d), s = site(d.site), sops = baSops(d), last = String(d.date).split('/').pop().slice(0, 10);
-  const tgl = longD(f.tgl || last), team = (d.members || []).map(m => m.nama).join(', ') || '-';
+  const team = (d.members || []).map(m => m.nama).join(', ') || '-';
   const nNc = gt.NC, pct = gt.pct == null ? '-' : (gt.pct * 100).toFixed(1).replace('.', ',') + '%';
   const idr = (k, v) => `<tr><td class="k">${k}</td><td class="c">:</td><td>${v}</td></tr>`;
   const sopRows = sops.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.no)}</td><td class="l">${esc(x.judul)}</td><td>${esc(x.sheet || '')}</td><td>${esc(x.rev || '')}</td><td>${x.ya ? '✓ Ya' : '✗ Tidak'}</td></tr>`).join('');
   const sumRows = srows.map(r => `<tr><td class="l">${esc(r.label)}</td><td>${r.total}</td><td>${r.C}</td><td>${r.NC}</td><td>${r.NA}</td><td>${pctTxt(r.pct)}</td></tr>`).join('');
-  const temuan = String(f.temuan || '').trim();
+  const temuan = String(f.temuan || '').trim(), ap = f.ap || {};
+  const sig = k => { const r = BA_ROLES.find(x => x.k === k), w = baWho(d, f, k), a = ap[k];
+    return `<td><b>${esc(w.nama || '-')}</b><div class="${a ? 'apok' : 'apwait'}">${a ? 'Disetujui secara elektronik<br>' + esc(fmtAt(a.at)) + '<br><small>' + esc(a.email) + '</small>' : '(menunggu persetujuan)'}</div></td>`; };
   return `<article class="badoc" id="badoc">
+    ${f.st === 'final' ? '' : '<div class="badraft">DRAFT · belum disetujui semua pihak</div>'}
     <h2 class="batitle">BERITA ACARA AUDIT SOP OPERASIONAL</h2><div class="basub">PT Masaji Kargosentra Tama</div>
     <h3>I. IDENTITAS AUDIT</h3>
     <table class="idt">${idr('Nomor BA', esc(f.no || '(belum diisi)'))}${idr('Tgl Pelaksanaan', esc(longRange(d.date)))}${idr('Cabang Diaudit', esc(s.name))}${idr('Lokasi', esc(s.name))}${idr('Lead Auditor', esc(d.leadName))}${idr('Tim Auditor', esc(team))}</table>
@@ -678,52 +796,88 @@ function baHtml(d, f){
     <h3>VI. TINDAK LANJUT (CAPA)</h3>
     <p>Seluruh temuan Non-Comply wajib ditindaklanjuti melalui Corrective Action &amp; Preventive Action (CAPA) yang terdokumentasi pada menu CAPA di aplikasi Audit SOP (${esc(d.no)}).</p>
     <p>Hasil CAPA akan diverifikasi oleh Lead Auditor dan dilaporkan kepada Head Office.</p>
-    <h3>VII. PENANDATANGANAN</h3>
-    <p>Berita Acara ini dibuat dan ditandatangani sebagai bukti bahwa proses Audit SOP ${esc(String(last).slice(0, 4))} telah dilaksanakan sesuai ketentuan yang berlaku.</p>
+    <h3>VII. PERSETUJUAN</h3>
+    <p>Berita Acara ini dibuat dan disetujui secara elektronik sebagai bukti bahwa proses Audit SOP ${esc(String(last).slice(0, 4))} telah dilaksanakan sesuai ketentuan yang berlaku. Persetujuan melalui akun Google kantor masing-masing menggantikan tanda tangan.</p>
     <table class="sig"><tr><th>Lead Auditor</th><th>Branch Head<br>Cabang ${esc(s.name)}</th><th>PIC Auditee<br>Departemen Operation</th><th>PIC Auditee<br>Departemen HSE</th></tr>
-      <tr class="sp"><td></td><td></td><td></td><td></td></tr>
-      <tr><td><b>${esc(d.leadName)}</b></td><td><b>${esc(d.bhName || '-')}</b></td><td><b>${esc(f.picOps || '-')}</b></td><td><b>${esc(f.picHse || '-')}</b></td></tr>
-      <tr><td>${esc(tgl)}</td><td>${esc(tgl)}</td><td>${esc(tgl)}</td><td>${esc(tgl)}</td></tr></table></article>`;
+      <tr>${sig('lead')}${sig('bh')}${sig('ops')}${sig('hse')}</tr></table></article>`;
 }
 async function vBA(){
-  const d = S.D.doc, s = site(d.site), can = isMem(d) && !isHist(d);
-  const f = Object.assign({no: '', temuan: '', picOps: '', picHse: '', tgl: ''}, d.ba || {});
-  if (!f.picOps){ const k = Object.keys(d.picSvc || {}); /* saran: PIC pertama yang pernah diisi */ f.picOps = ''; }
-  const names = [...new Set((S.staff || []).filter(x => x.peran === 'auditee').map(x => x.nama).concat(Object.values(d.picSvc || {})))];
+  const d = S.D.doc, s = site(d.site), hist = isHist(d), mem = isMem(d) && !hist, b = baState(d);
+  const locked = b.st === 'review' || b.st === 'final', can = mem && !locked, mine = baMine(d, b);
+  const aud = (S.staff || []).filter(x => x.peran === 'auditee');
   const nc = baNcList(d), last = String(d.date).split('/').pop().slice(0, 10);
-  const mon = +String(last).slice(5, 7), hint = `…/BA/OPS/${esc(d.site)}/${BA_RM[mon] || ''}/${String(last).slice(0, 4)}`;
+  const mon = +String(last).slice(5, 7);
+  const stPill = (r) => { const a = (b.ap || {})[r.k];
+    if (a) return `<span class="pill p-final">Disetujui ${esc(fmtAt(a.at))}</span>`;
+    if (b.st === 'review') return r.lvl === b.lvl ? '<span class="pill p-draft">Menunggu</span>' : '<span class="pill p-opt">Antre</span>';
+    return '<span class="pill p-opt">–</span>'; };
+  const chain = [1, 2, 3].map(l => BA_ROLES.filter(r => r.lvl === l).map(r => { const w = baWho(d, b, r.k);
+    return `<div class="ach"><span class="lv">Level ${l}</span><span class="who"><b>${esc(r.label)}</b><small>${esc(w.nama || '(belum diisi)')}${w.email ? ' · ' + esc(w.email) : ''}</small></span>${stPill(r)}</div>`; }).join('')).join('');
   $('#view').innerHTML = `
     <div class="crumb noprint"><a href="#" data-go="dokumen">Dokumen audit</a><span>/</span><a href="#" data-go="layanan">${esc(d.no)}</a><span>/</span><span>Berita Acara</span></div>
-    <div class="ph noprint"><div><h1>Berita Acara ${esc(s.name)}</h1><p>Terisi otomatis dari cover, ringkasan, dan CAPA. Lengkapi isian di bawah, lalu cetak atau simpan sebagai PDF.</p></div>
+    <div class="ph noprint"><div><h1>Berita Acara ${esc(s.name)}</h1><p>Terisi otomatis dari cover, ringkasan, dan CAPA. Disetujui berjenjang lewat email, tanpa tanda tangan basah.</p></div>
       <button class="btn go" type="button" id="baPrint">Cetak / simpan PDF</button></div>
-    ${d.status !== 'final' ? '<div class="alert noprint">Dokumen belum dikunci, angka masih bisa berubah. Cetak setelah dokumen dikunci.</div>' : ''}
-    ${can ? `<form class="card pad baform noprint" id="baForm" novalidate>
-      <div class="f"><label for="baNo">Nomor BA</label><input class="in" id="baNo" maxlength="60" value="${esc(f.no)}" placeholder="435/BA/OPS/${esc(d.site)}/${BA_RM[mon] || 'VII'}/${String(last).slice(0, 4)}"></div>
-      <div class="f"><label for="baTgl">Tanggal penandatanganan</label><input class="in" id="baTgl" type="date" value="${esc(f.tgl || last)}"></div>
-      <div class="f full"><label for="baTm">Temuan utama</label><textarea class="in" id="baTm" rows="6" maxlength="4000" placeholder="Satu temuan per baris">${esc(f.temuan)}</textarea>
-        <small>${nc.length ? `Ada ${nc.length} NC di dokumen ini. <button class="btn sm" type="button" id="baFill">Isi dari daftar NC</button> lalu ringkas yang signifikan saja.` : 'Belum ada NC di dokumen ini.'}</small></div>
-      <div class="f"><label for="baOps">PIC Auditee Departemen Operation</label><input class="in" id="baOps" list="baNames" maxlength="120" value="${esc(f.picOps)}" autocomplete="off"></div>
-      <div class="f"><label for="baHse">PIC Auditee Departemen HSE</label><input class="in" id="baHse" list="baNames" maxlength="120" value="${esc(f.picHse)}" autocomplete="off"></div>
-      <datalist id="baNames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-      <div id="baErr" class="full"></div><div class="row full"><button class="btn pri" type="submit" id="baSave">Simpan isian</button></div></form>` : `<div class="alert noprint">${isHist(d) ? 'Arsip tidak punya Berita Acara di aplikasi.' : NOT_MEM}</div>`}
+    ${hist ? '<div class="alert noprint">Arsip tidak punya Berita Acara di aplikasi.</div>' : ''}
+    ${b.st === 'rejected' && b.rej ? `<div class="alert noprint"><b>Ditolak</b> oleh ${esc(b.rej.nama)} (${esc(b.rej.role)}) pada ${esc(fmtAt(b.rej.at))}: “${esc(b.rej.alasan)}”. Perbaiki isinya, lalu ajukan ulang.</div>` : ''}
+    ${b.st === 'final' ? `<div class="card pad okbox noprint"><b>Disetujui lengkap</b><span>Semua pihak sudah menyetujui. Berita Acara siap dicetak.</span></div>` : ''}
+    ${!hist ? `<div class="card pad bachain noprint"><b>Alur persetujuan</b><small>Dari level terbawah ke tertinggi. Level berikutnya baru menerima email setelah level sebelumnya selesai.</small>${chain}</div>` : ''}
+    ${mine.length ? `<div class="card pad noprint" id="baAct" style="display:flex;flex-direction:column;gap:12px"><b>Giliran Anda: ${esc(mine.map(x => x.label).join(' dan '))}</b>
+      <span style="color:var(--muted)">Periksa Berita Acara di bawah. Persetujuan Anda tercatat atas akun ${esc(S.user.email)} dan menggantikan tanda tangan.</span><div id="baAErr"></div>
+      <div class="row" style="justify-content:flex-start;gap:10px"><button class="btn pri go" id="baOk" type="button">Setujui Berita Acara</button><button class="btn" id="baNo" type="button">Tolak</button></div></div>` : ''}
+    ${mem ? `<form class="card pad baform noprint" id="baForm" novalidate>
+      <div class="f full"><label for="baNo2">Nomor BA</label><input class="in" id="baNo2" maxlength="60" value="${esc(b.no)}" placeholder="435/BA/OPS/${esc(d.site)}/${BA_RM[mon] || 'VII'}/${String(last).slice(0, 4)}" ${can ? '' : 'disabled'}></div>
+      <div class="f full"><label for="baTm">Temuan utama</label><textarea class="in" id="baTm" rows="6" maxlength="4000" placeholder="Satu temuan per baris" ${can ? '' : 'disabled'}>${esc(b.temuan)}</textarea>
+        ${can ? `<small>${nc.length ? `Ada ${nc.length} NC di dokumen ini. <button class="btn sm" type="button" id="baFill">Isi dari daftar NC</button> lalu ringkas yang signifikan saja.` : 'Belum ada NC di dokumen ini.'}</small>` : ''}</div>
+      <div class="f"><label for="baOps">PIC Auditee Departemen Operation</label><input class="in" id="baOps" list="baNames" maxlength="120" value="${esc(b.picOps)}" autocomplete="off" placeholder="Nama" ${can ? '' : 'disabled'}></div>
+      <div class="f"><label for="baOpsE">Email PIC Operation</label><input class="in" id="baOpsE" type="email" maxlength="120" value="${esc(b.picOpsEmail)}" autocomplete="off" placeholder="nama@perusahaan.id" ${can ? '' : 'disabled'}></div>
+      <div class="f"><label for="baHse">PIC Auditee Departemen HSE</label><input class="in" id="baHse" list="baNames" maxlength="120" value="${esc(b.picHse)}" autocomplete="off" placeholder="Nama" ${can ? '' : 'disabled'}></div>
+      <div class="f"><label for="baHseE">Email PIC HSE</label><input class="in" id="baHseE" type="email" maxlength="120" value="${esc(b.picHseEmail)}" autocomplete="off" placeholder="nama@perusahaan.id" ${can ? '' : 'disabled'}></div>
+      <datalist id="baNames">${aud.map(x => `<option value="${esc(x.nama)}">`).join('')}</datalist>
+      <div id="baErr" class="full"></div>
+      <div class="row full" style="justify-content:flex-start;gap:10px;flex-wrap:wrap">
+        ${can ? `<button class="btn" type="submit" id="baSave">Simpan isian</button><button class="btn pri go" type="button" id="baSubmit" ${d.status === 'final' ? '' : 'disabled'}>Kirim untuk persetujuan</button>` : ''}
+        ${b.st === 'review' ? '<button class="btn" type="button" id="baRemind">Kirim pengingat</button>' : ''}
+        ${b.st === 'review' || b.st === 'rejected' ? '<button class="btn" type="button" id="baWd">Tarik kembali untuk diubah</button>' : ''}</div>
+      ${can && d.status !== 'final' ? '<small class="full">Kunci dokumen audit dulu. Berita Acara baru bisa diajukan setelah angka final.</small>' : ''}</form>` : ''}
     <div class="bawrap"><div id="baOut"></div></div>`;
-  const draw = () => { const g = id => { const e = $(id); return e ? e.value : null; };
-    $('#baOut').innerHTML = baHtml(d, can ? {no: g('#baNo'), tgl: g('#baTgl'), temuan: g('#baTm'), picOps: g('#baOps'), picHse: g('#baHse')} : f); };
+  const val = id => { const e = $(id); return e ? e.value : ''; };
+  const form = () => ({no: val('#baNo2'), temuan: val('#baTm'), picOps: val('#baOps'), picOpsEmail: val('#baOpsE'), picHse: val('#baHse'), picHseEmail: val('#baHseE')});
+  const draw = () => { $('#baOut').innerHTML = baHtml(d, Object.assign({}, b, can ? form() : {})); };
   draw();
-  $('#baPrint').onclick = () => { const old = document.title; document.title = 'Berita Acara ' + (($('#baNo') && $('#baNo').value) || d.no).replace(/[\/\\]/g, '-'); window.print(); setTimeout(() => document.title = old, 800); };
-  if (!can) return;
-  $('#baForm').oninput = draw;
+  $('#baPrint').onclick = () => { const old = document.title; document.title = 'Berita Acara ' + (b.no || d.no).replace(/[\/\\]/g, '-'); window.print(); setTimeout(() => document.title = old, 800); };
+  const upd = r => { S.D = r; const sd = (S.docs || []).find(z => z.id === d.id); if (sd) sd.ba = r.doc.ba; if (r.doc.ba && r.doc.ba.st === 'final' && b.st !== 'final') celebrate('Berita Acara lengkap!', 'Semua persetujuan berjenjang sudah terkumpul. Dokumen final.'); else toast(r.notice || 'Tersimpan'); vBA(); };
+  const ok = $('#baOk'), no = $('#baNo');
+  if (ok) ok.onclick = async () => { ok.disabled = true; ok.textContent = 'Menyimpan…';
+    try { upd(await API('apiBAApprove', d.id)); } catch(e){ $('#baAErr').innerHTML = `<div class="err">${esc(e.message)}</div>`; ok.disabled = false; ok.textContent = 'Setujui Berita Acara'; } };
+  if (no) no.onclick = () => { $('#baAct').innerHTML = `<b>Tolak Berita Acara</b><label for="baWhy" style="font-size:12.5px;font-weight:600">Alasan penolakan</label><textarea class="in" id="baWhy" rows="4" maxlength="1000"></textarea><div id="baAErr"></div>
+      <div class="row" style="justify-content:flex-start;gap:10px"><button class="btn" id="baBack" type="button">Batal</button><button class="btn solid" id="baSend" type="button">Kirim penolakan</button></div>`;
+    $('#baBack').onclick = vBA;
+    $('#baSend').onclick = async () => { const bt = $('#baSend'); bt.disabled = true; bt.textContent = 'Mengirim…';
+      try { upd(await API('apiBAReject', d.id, $('#baWhy').value)); } catch(e){ $('#baAErr').innerHTML = `<div class="err">${esc(e.message)}</div>`; bt.disabled = false; bt.textContent = 'Kirim penolakan'; } }; };
+  if (!mem) return;
+  const f = $('#baForm'); f.oninput = draw;
+  const fillMail = (nameId, mailId) => { const n = val(nameId).trim().toLowerCase(), p = aud.find(x => x.nama.toLowerCase() === n); if (p && !val(mailId)) { $(mailId).value = p.email; draw(); } };
+  if (can){ $('#baOps').onchange = () => fillMail('#baOps', '#baOpsE'); $('#baHse').onchange = () => fillMail('#baHse', '#baHseE'); }
   const bf = $('#baFill'); if (bf) bf.onclick = () => { $('#baTm').value = nc.map((x, i) => (i + 1) + '. ' + x).join('\n'); draw(); };
-  $('#baForm').onsubmit = async e => { e.preventDefault(); const b = $('#baSave'); b.disabled = true; b.textContent = 'Menyimpan…';
-    try { const r = await API('apiSaveBA', d.id, {no: $('#baNo').value, tgl: $('#baTgl').value, temuan: $('#baTm').value, picOps: $('#baOps').value, picHse: $('#baHse').value});
-      d.ba = r.ba; const sd = (S.docs || []).find(z => z.id === d.id); if (sd) sd.ba = r.ba; $('#baErr').innerHTML = ''; toast('Isian Berita Acara tersimpan'); }
-    catch(err){ $('#baErr').innerHTML = `<div class="err">${esc(err.message)}</div>`; }
-    b.disabled = false; b.textContent = 'Simpan isian'; };
+  const save = async () => { const r = await API('apiSaveBA', d.id, form()); d.ba = r.ba; const sd = (S.docs || []).find(z => z.id === d.id); if (sd) sd.ba = r.ba; return r; };
+  f.onsubmit = async e => { e.preventDefault(); if (!can) return; const bt = $('#baSave'); bt.disabled = true; bt.textContent = 'Menyimpan…';
+    try { await save(); $('#baErr').innerHTML = ''; toast('Isian Berita Acara tersimpan'); } catch(err){ $('#baErr').innerHTML = `<div class="err">${esc(err.message)}</div>`; }
+    bt.disabled = false; bt.textContent = 'Simpan isian'; };
+  const sub = $('#baSubmit');
+  if (sub) sub.onclick = async () => { sub.disabled = true; $('#baErr').innerHTML = '';
+    try { await save(); const pv = await API('apiBAPreview', d.id); sub.disabled = false;
+      notifPopup(pv, 'Kirim untuk persetujuan', async cc => upd(await API('apiBASubmit', d.id, cc))); }
+    catch(err){ $('#baErr').innerHTML = `<div class="err">${esc(err.message)}</div>`; sub.disabled = false; } };
+  const rm = $('#baRemind');
+  if (rm) rm.onclick = async () => { try { const pv = await API('apiBAPreview', d.id); notifPopup(pv, 'Kirim pengingat', async cc => upd(await API('apiBARemind', d.id, cc))); } catch(err){ $('#baErr').innerHTML = `<div class="err">${esc(err.message)}</div>`; } };
+  const wd = $('#baWd');
+  if (wd) wd.onclick = async () => { if (b.st === 'review' && !wd.dataset.sure){ wd.dataset.sure = '1'; wd.textContent = 'Yakin? Persetujuan yang masuk dibatalkan. Klik lagi'; return; }
+    try { upd(await API('apiBAWithdraw', d.id)); } catch(err){ $('#baErr').innerHTML = `<div class="err">${esc(err.message)}</div>`; } };
 }
 
 /* ---------- bantuan ---------- */
 // ---------- dashboard: nilai konsol dan per cabang ----------
-let DB = {mode:'konsol', per:'now'};
+let DB = {mode:'konsol', per:'now', site:'all', open:null};
 const cmpl = t => (t.C + t.NC) ? t.C / (t.C + t.NC) : null; // % Compliance = C / (C + NC), N/A tidak dihitung
 // Arsip Jul-Sep: angka mengikuti sheet SUMMARY di file audit (termasuk Multimode, Sistem Monitoring, Jembatan Timbang)
 const offOf = d => isHist(d) ? ((site(d.site) || {}).official || null) : null;
@@ -734,7 +888,7 @@ function latestBySite(list){ const m = {};
   return Object.values(m); }
 const deltaTxt = (cur, old) => { if (cur == null || old == null) return '';
   const d = (cur - old) * 100, s = Math.abs(d) < 0.05 ? 'eq' : d > 0 ? 'up' : 'dn';
-  return `<span class="delta ${s}" title="Selisih dengan arsip Juli sampai September">${d > 0.05 ? '+' : d < -0.05 ? '\u2212' : '\u00b1'}${Math.abs(d).toFixed(1).replace('.', ',')} poin</span>`; };
+  return `<span class="delta ${s}" title="Selisih dengan Audit Half Year 2026">${d > 0.05 ? '+' : d < -0.05 ? '\u2212' : '\u00b1'}${Math.abs(d).toFixed(1).replace('.', ',')} poin</span>`; };
 async function vDash(){
   loading('Memuat dashboard\u2026');
   try { await drain(); } catch(e){}
@@ -744,57 +898,81 @@ async function vDash(){
   if (DB.per === 'now' && !S.docs.some(d => !isHist(d))) DB.per = 'old'; // belum ada audit baru: tampilkan arsip
   drawDash();
 }
+const greet = () => { const h = new Date().getHours(); return h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam'; };
+const firstName = () => { const w = String((S.user && (S.user.nama || S.user.email)) || '').split(/[\s.@_-]+/).filter(Boolean)[0] || ''; return w.charAt(0).toUpperCase() + w.slice(1); };
 function drawDash(){
   const pick = hist => latestBySite(S.docs.filter(d => isHist(d) === hist));
-  const cur = pick(DB.per === 'old'), arsip = pick(true), arsipBy = {}; arsip.forEach(d => arsipBy[d.site] = d);
+  const arsip = pick(true), arsipBy = {}; arsip.forEach(d => arsipBy[d.site] = d);
+  const nm = d => (site(d.site) || {}).name || d.site;
+  if (DB.open){ const od = S.docs.find(x => x.id === DB.open); if (od) return drawBranch(od, arsipBy); DB.open = null; }
+  let cur = pick(DB.per === 'old');
+  const sitesAll = cur.map(d => d.site);
+  if (DB.site && DB.site !== 'all' && !sitesAll.includes(DB.site)) DB.site = 'all';
+  if (DB.site && DB.site !== 'all') cur = cur.filter(d => d.site === DB.site);
   const sum = cur.reduce((a, d) => { const t = totOf(d); ['total','done','C','NC','NA'].forEach(k => a[k] += t[k] || 0); return a; }, {total:0, done:0, C:0, NC:0, NA:0});
   const pc = cmpl(sum), prog = sum.total ? Math.round(sum.done / sum.total * 100) : 0;
-  const curSites = new Set(cur.map(d => d.site)); // pembanding: arsip dari cabang yang sama saja
+  const curSites = new Set(cur.map(d => d.site)); // pembanding: Audit Half Year 2026 dari cabang yang sama saja
   const arsipSum = arsip.filter(d => curSites.has(d.site)).reduce((a, d) => { const t = totOf(d); a.C += t.C || 0; a.NC += t.NC || 0; return a; }, {C:0, NC:0});
   const dl = DB.per === 'now' ? deltaTxt(pc, cmpl(arsipSum)) : '';
-  const nm = d => (site(d.site) || {}).name || d.site;
   const byVal = cur.slice().sort((a, b) => (pctOf(b) ?? -1) - (pctOf(a) ?? -1));
-  const stat = d => d.status === 'final' ? '<span class="pill p-final">Final</span>' : '<span class="pill p-draft">Draft</span>';
-  const line = d => { const t = totOf(d), p = pctOf(d), w = p == null ? 0 : Math.round(p * 100);
-    return `<button class="rrow" data-doc="${esc(d.id)}" type="button"><span class="tile">${esc(d.site)}</span>
-      <span><span class="nm">${esc(nm(d))}</span> ${stat(d)}<br><span class="sb">${fmtDate(d.date)} \u00b7 ${t.done}/${t.total} langkah</span></span>
-      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="val">${pctTxt(p)}</span>${DB.per === 'now' ? deltaTxt(p, arsipBy[d.site] ? pctOf(arsipBy[d.site]) : null) : ''}</span>
-      <span class="bar">${barI(w)}</span></button>`; };
-  const deptRows = d => { const o = offOf(d); if (!o || !o.depts) return '';
-    return '<span class="depts">' + o.depts.map(x => { const p = x[5] != null ? x[5] / 100 : (x[2] + x[3]) ? x[2] / (x[2] + x[3]) : null; // x[5] = % tertulis di SUMMARY bila berbeda dari hitungan
-      return `<span class="dr"><span class="dn">${esc(x[0])}</span><span class="dv">${pctTxt(p)}</span></span>`; }).join('') + '</span>'
-      + (o.note ? `<span class="sb" style="color:var(--muted);font-size:12px">${esc(o.note)}</span>` : ''); };
-  const card = d => { const t = totOf(d), p = pctOf(d), w = p == null ? 0 : Math.round(p * 100), pr = t.total ? Math.round(t.done / t.total * 100) : 0;
-    return `<button class="card bcard" data-doc="${esc(d.id)}" type="button">
-      <span class="top2"><span class="tile">${esc(d.site)}</span><span><b>${esc(nm(d))}</b><br><small class="sb" style="color:var(--muted)">${fmtDate(d.date)}</small></span><span class="pct">${pctTxt(p)}</span></span>
-      <span class="bar">${barI(w)}</span>
-      <span class="cnt"><span class="pill p-C">C ${t.C}</span><span class="pill p-NC">NC ${t.NC}</span><span class="pill p-NA">N/A ${t.NA}</span>${stat(d)}${DB.per === 'now' ? deltaTxt(p, arsipBy[d.site] ? pctOf(arsipBy[d.site]) : null) : ''}</span>
-      <span class="sb" style="color:var(--muted);font-size:12.5px">Terisi ${t.done}/${t.total} langkah (${pr}%)</span>
-      ${deptRows(d)}</button>`; };
+  const line = d => { const p = pctOf(d), w = p == null ? 0 : Math.round(p * 100);
+    return `<button class="rrow" data-open="${esc(d.id)}" type="button"><span class="tile tn-${siteTint(d.site)}">${esc(d.site)}</span>
+      <span class="nm">${esc(nm(d))}</span><span class="val">${pctTxt(p)}</span><span class="bar">${barI(w)}</span></button>`; };
+  const card = d => { const p = pctOf(d);
+    return `<button class="card bcard tn-${siteTint(d.site)}" data-open="${esc(d.id)}" type="button">
+      <span class="top2"><span class="tile">${esc(d.site)}</span><b class="nm">${esc(nm(d))}</b><span class="pct">${pctTxt(p)}</span></span></button>`; };
   const body = !cur.length ? '<div class="empty">Belum ada audit pada periode ini.</div>'
     : DB.mode === 'konsol' ? `
-      <div class="dkpi">
-        <div class="card hero"><small>% Compliance konsol</small><div class="big">${pctTxt(pc)}</div><small>${cur.length} cabang ${dl ? '\u00b7 ' + dl.replace(/<[^>]+>/g, '') + ' vs arsip' : ''}</small></div>
-        <div class="card"><small>Langkah terisi</small><div class="big">${sum.done}<small>/${sum.total}</small></div></div>
-        <div class="card"><small>Non Comply</small><div class="big nc">${sum.NC}</div></div>
-        <div class="card"><small>Comply</small><div class="big">${sum.C}</div></div>
-        <div class="card"><small>N/A</small><div class="big">${sum.NA}</div></div>
-        <div class="card"><small>Progres pengisian</small><div class="big">${prog}%</div></div>
+      <div class="dkpi kc">
+        <div class="card hero"><small>% Compliance konsol</small><div class="big">${pctTxt(pc)}</div><small>${cur.length} cabang ${dl ? '\u00b7 ' + dl.replace(/<[^>]+>/g, '') + ' vs Audit Half Year 2026' : ''}</small></div>
+        <div class="card k-ok"><small>Comply</small><div class="big">${sum.C}</div></div>
+        <div class="card k-nc"><small>Non Comply</small><div class="big">${sum.NC}</div></div>
+        <div class="card k-na"><small>N/A</small><div class="big">${sum.NA}</div></div>
+        <div class="card k-pr"><small>Langkah terisi</small><div class="big">${sum.done}<small>/${sum.total}</small></div></div>
+        <div class="card k-pg"><small>Progres pengisian</small><div class="big">${prog}%</div></div>
       </div>
       <section class="sec"><div class="thead">Peringkat cabang <span class="cnt">${cur.length}</span></div><div class="card rank">${byVal.map(line).join('')}</div></section>`
-    : `<div class="bcards">${byVal.map(card).join('')}</div>`;
+    : `<div class="bcards simple">${byVal.map(card).join('')}</div>`;
   $('#view').innerHTML = `
-    <div class="ph"><div><h1>Dashboard</h1><p>Nilai dari dokumen audit terbaru tiap cabang. % Compliance = C \u00f7 (C + NC), N/A tidak dihitung.</p></div></div>
+    <div class="welcome"><small>Dashboard</small><h1>${greet()}${firstName() ? ', ' + esc(firstName()) : ''}</h1></div>
+    ${glassTabs(DB.per, pick(false).length, pick(true).length, 'data-per')}
     <div class="segctl" role="group" aria-label="Tampilan">
       <button type="button" data-m="konsol" class="${DB.mode === 'konsol' ? 'on' : ''}">Konsol</button>
       <button type="button" data-m="cabang" class="${DB.mode === 'cabang' ? 'on' : ''}">Per cabang</button></div>
-    <div class="chips fchips" aria-label="Periode">
-      <button class="chip ${DB.per === 'now' ? 'on' : ''}" data-p="now" type="button">Audit baru</button>
-      <button class="chip ${DB.per === 'old' ? 'on' : ''}" data-p="old" type="button">Arsip Jul\u2013Sep 2026</button></div>
+    <div class="fsel">${sitesAll.length > 1 ? selBox('dbSite', 'Cabang', [['all','Semua cabang'], ...sitesAll.map(c => [c, ((site(c) || {}).name) || c])], DB.site || 'all') : ''}</div>
     ${body}`;
   document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { DB.mode = b.dataset.m; drawDash(); });
-  document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { DB.per = b.dataset.p; drawDash(); });
-  document.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { S.part = null; openDoc(b.dataset.doc); });
+  document.querySelectorAll('[data-per]').forEach(b => b.onclick = () => { if (DB.per === b.dataset.per) return; DB.per = b.dataset.per; try { navigator.vibrate && navigator.vibrate(6); } catch(_){} drawDash(); });
+  const ds = $('#dbSite'); if (ds) ds.onchange = e => { DB.site = e.target.value; drawDash(); };
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { DB.open = b.dataset.open; drawDash(); window.scrollTo(0, 0); });
+}
+function drawBranch(d, arsipBy){ // rincian satu cabang: skor, selisih, komposisi, departemen terendah dulu, aksi berikutnya
+  const t = totOf(d), p = pctOf(d), w = p == null ? 0 : Math.round(p * 100), o = offOf(d), hist = isHist(d);
+  const st = TOTSTAT(p), prev = !hist ? arsipBy[d.site] : null, pp = prev ? pctOf(prev) : null;
+  const total = (t.C + t.NC + t.NA) || 1, TARGET = .89;
+  const gap = p == null ? null : (TARGET - p) * 100;
+  const msg = p == null ? 'Belum ada nilai.' : gap <= 0 ? 'Target Meet Goals (89%) sudah tercapai. Pertahankan.' : 'Tinggal ' + gap.toFixed(1).replace('.', ',') + ' poin lagi menuju target Meet Goals (89%).';
+  const seg = (n, cls) => n ? `<i class="${cls}" style="--w:${(n / total * 100).toFixed(2)}%"></i>` : '';
+  const depts = o && o.depts ? o.depts.map(x => ({n: x[0], p: x[5] != null ? x[5] / 100 : (x[2] + x[3]) ? x[2] / (x[2] + x[3]) : null, nc: x[3]}))
+    .sort((a, b) => (a.p ?? 2) - (b.p ?? 2)) : [];
+  const drow = (x, k) => { const pw = x.p == null ? 0 : Math.round(x.p * 100);
+    return `<div class="drow" style="--i:${k}"><span class="dn">${esc(x.n)}${k < 2 && x.p != null && x.p < TARGET ? '<em>Perlu perhatian</em>' : ''}</span><span class="dv">${pctTxt(x.p)}</span><span class="dbar"><i style="--w:${pw}%;background:${barCol(pw)}"></i></span></div>`; };
+  $('#view').innerHTML = `
+    <button class="backlnk" id="dbBack" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Dashboard</button>
+    <section class="bhero tn-${siteTint(d.site)}">
+      <div class="bh-top"><span class="tile">${esc(d.site)}</span><div><h1>${esc((site(d.site) || {}).name || d.site)}</h1><small>${esc(d.no)} · ${fmtDate(d.date)}</small></div></div>
+      <div class="bh-main"><div><div class="bpct">${pctTxt(p)}</div><div class="bst">${pillS(st)}${pp != null ? deltaTxt(p, pp) : ''}</div></div>${ring(w, 104)}</div>
+      <p class="bmsg">${esc(msg)}</p>
+    </section>
+    <section class="card pad comp"><div class="thead2">Komposisi hasil</div>
+      <div class="stack">${seg(t.C, 'c')}${seg(t.NC, 'n')}${seg(t.NA, 'a')}</div>
+      <div class="legend"><span><i class="c"></i>Comply <b>${t.C}</b></span><span><i class="n"></i>Non Comply <b>${t.NC}</b></span><span><i class="a"></i>N/A <b>${t.NA}</b></span></div></section>
+    ${t.NC ? `<section class="nccall"><div><b>${t.NC} temuan Non Comply</b><span>${hist ? 'Tercatat pada audit ini.' : 'Tindak lanjuti sekarang lewat CAPA.'}</span></div>${hist ? '' : '<button class="btn amber go" type="button" data-go="capa">Lihat CAPA</button>'}</section>`
+      : '<section class="nccall ok"><div><b>Tidak ada temuan Non Comply</b><span>Kerja bagus, semua langkah comply.</span></div></section>'}
+    ${depts.length ? `<section class="card pad"><div class="thead2">Compliance per departemen <small>terendah dulu</small></div><div class="drows">${depts.map(drow).join('')}</div>${o.note ? `<p class="sb" style="color:var(--muted);font-size:12.5px;margin:10px 0 0">${esc(o.note)}</p>` : ''}</section>` : ''}
+    <button class="btn pri block go" id="dbOpen" type="button">Buka dokumen audit</button>`;
+  $('#dbBack').onclick = () => { DB.open = null; drawDash(); window.scrollTo(0, 0); };
+  $('#dbOpen').onclick = () => { S.part = null; openDoc(d.id); };
 }
 
 // ---------- CAPA: rekomendasi atas temuan NC ----------
@@ -820,15 +998,15 @@ async function vCapa(){
   const visible = d => isAud() || !S.user || S.user.peran !== 'auditee' || canFollow(d) || mineDocs.has(d.id);
   const now = S.docs.filter(d => !isHist(d) && visible(d)).sort((a, b) => (b.upd || 0) - (a.upd || 0));
   const row = d => { const o = ov[d.id] || {items:0, issues:0, pct:null}, nc = d.sum.NC, s = site(d.site);
-    return `<button class="doc" data-capa="${esc(d.id)}" type="button"><span class="tile">${esc(d.site)}</span>
+    return `<button class="doc" data-capa="${esc(d.id)}" type="button"><span class="tile tn-${siteTint(d.site)}">${esc(d.site)}</span>
       <span class="dmain"><span class="dtop"><span class="no">${esc(d.no)}</span><span class="pill ${d.status === 'final' ? 'p-final">Final' : 'p-draft">Draft'}</span></span>
         <span class="meta"><span><b>${esc(s ? s.name : d.site)}</b></span><span>${fmtDate(d.date)}</span><span>${nc} issue NC</span><span>${o.items} rekomendasi</span><span>${o.issues}/${nc} issue terkelompok</span><span>Progres ${pct1(o.pct)}</span></span></span>
       ${CHEV}<span class="bar">${barI(Math.round(o.pct || 0))}</span></button>`; };
-  const mineRow = t => `<button class="doc" data-capa="${esc(t.doc)}" data-open="${esc(t.id)}" type="button"><span class="tile">${esc(t.site)}</span>
+  const mineRow = t => `<button class="doc prio-${esc(String(t.prio).toLowerCase())}" data-capa="${esc(t.doc)}" data-open="${esc(t.id)}" type="button"><span class="tile tn-${siteTint(t.site)}">${esc(t.site)}</span>
     <span class="dmain"><span class="dtop"><span class="no">${esc(t.no)} · #${t.n}</span>${t.isNew ? '<span class="pill p-NC">Baru</span>' : ''}<span class="pill ${prPill(t.prio)}">${esc(t.prio)}</span></span>
       <span class="meta"><span><b>${esc(t.issue || t.rec)}</b></span><span>Target ${t.target ? fmtDate(t.target) : '–'}</span><span>${esc(t.status)} · ${t.pct}%</span></span></span>${CHEV}</button>`;
   const hist = DATA.sites.filter(s => s.official && s.official.capa).map(s => { const c = s.official.capa;
-    return `<div class="card bcard"><span class="top2"><span class="tile">${esc(s.code)}</span><span><b>${esc(s.name)}</b><br><small style="color:var(--muted)">${esc(s.audit_no)} · ${fmtDate(s.date)}</small></span><span class="pct">${pct1(c.pct)}</span></span>
+    return `<div class="card bcard tn-${siteTint(s.code)}"><span class="top2"><span class="tile">${esc(s.code)}</span><span><b>${esc(s.name)}</b><br><small style="color:var(--muted)">${esc(s.audit_no)} · ${fmtDate(s.date)}</small></span><span class="pct">${pct1(c.pct)}</span></span>
       <span class="bar">${barI(Math.round(c.pct))}</span>
       <span class="cnt"><span class="pill p-final">Closed ${c.closed}</span><span class="pill p-draft">In Progress ${c.prog}</span><span class="pill p-NC">Open ${c.open}</span><span class="pill p-NA">Total ${c.total}</span></span></div>`; }).join('');
   $('#view').innerHTML = `
@@ -836,7 +1014,7 @@ async function vCapa(){
     ${mine.length ? `<section class="sec"><div class="thead">Tugas untuk Anda <span class="cnt">${mine.length} action plan</span></div><div class="docs">${mine.map(mineRow).join('')}</div></section>` : ''}
     <section class="sec"><div class="thead">Audit berjalan <span class="cnt">${now.length}</span></div>
       <div class="docs">${now.map(row).join('') || '<div class="empty">Belum ada dokumen audit baru.</div>'}</div></section>
-    <section class="sec"><div class="thead">Riwayat CAPA audit Jul–Sep 2026 <span class="cnt">% temuan yang sudah Closed</span></div>
+    <section class="sec"><div class="thead">Riwayat CAPA Audit Half Year 2026 <span class="cnt">% temuan yang sudah Closed</span></div>
       <div class="bcards">${hist}</div></section>`;
   document.querySelectorAll('[data-capa]').forEach(b => b.onclick = () => { CP.id = b.dataset.capa; CP.open = b.dataset.open || null; CP.sel = new Set(); go('capadoc'); });
 }
@@ -858,11 +1036,11 @@ function drawCapaDoc(){
   const n = {open:0, prog:0, closed:0}; let sum = 0;
   CP.items.forEach(c => { if (c.status === 'Closed') n.closed++; else if (c.status === 'In Progress') n.prog++; else n.open++; sum += c.pct; });
   const avg = CP.items.length ? sum / CP.items.length : null, off = (s || {}).official, ac = off && off.capa;
-  const histChips = [ac ? `<span class="pill p-final">Arsip Jul–Sep 2026: ${pct1(ac.pct)} (${ac.closed}/${ac.total} Closed)</span>` : '']
+  const histChips = [ac ? `<span class="pill p-final">Audit Half Year 2026: ${pct1(ac.pct)} (${ac.closed}/${ac.total} Closed)</span>` : '']
     .concat(CP.others.map(o => `<span class="pill p-draft">${esc(o.no)} · ${fmtDate(o.date)}: ${pct1(o.pct)}</span>`)).join('');
   const issRow = x => `<label class="iss"><input type="checkbox" data-k="${esc(x.k)}" ${CP.sel.has(x.k) ? 'checked' : ''} ${isMem(CP.D) ? '' : 'disabled'}>
       <span><b>${esc(x.p.label)} · #${x.i.n}</b><br>${esc(x.i.c)}${x.f ? `<br><q>${esc(x.f)}</q>` : ''}</span></label>`;
-  const card = c => `<button class="card capa" data-cp="${esc(c.id)}" type="button">
+  const card = c => `<button class="card capa pr-${esc(c.prio)}" data-cp="${esc(c.id)}" type="button">
       <span class="top2"><b>#${c.no}</b><span class="pill ${prPill(c.prio)}">${esc(c.prio)}</span><span class="pill ${stPill(c.status)}">${esc(c.status)}</span><span class="pct" style="font-size:20px">${c.pct}%</span></span>
       <span class="ct">${esc(c.issue || '(tanpa ringkasan)')}</span><span class="cr"><small>Rekomendasi</small>${esc(c.rec)}</span>
       <span class="bar">${barI(c.pct)}</span>
@@ -870,11 +1048,11 @@ function drawCapaDoc(){
   $('#view').innerHTML = `
     <div class="crumb"><a href="#" data-go="capa">CAPA</a> / <span>${esc(d.no)}</span></div>
     <div class="ph"><div><h1>${esc(s ? s.name : d.site)}</h1><p>${esc(d.no)} · ${fmtDate(d.date)}</p></div></div>
-    <div class="dkpi k4">
+    <div class="dkpi k4 kc">
       <div class="card hero"><small>% Avg. Progress CAPA</small><div class="big">${pct1(avg)}</div><small>${CP.items.length} rekomendasi dari ${all.length} issue NC</small></div>
-      <div class="card"><small>Open</small><div class="big nc">${n.open}</div></div>
-      <div class="card"><small>In Progress</small><div class="big">${n.prog}</div></div>
-      <div class="card"><small>Closed</small><div class="big">${n.closed}</div></div>
+      <div class="card k-nc"><small>Open</small><div class="big">${n.open}</div></div>
+      <div class="card k-pg"><small>In Progress</small><div class="big">${n.prog}</div></div>
+      <div class="card k-ok"><small>Closed</small><div class="big">${n.closed}</div></div>
     </div>
     <div class="card pad"><small style="color:var(--muted)">Riwayat CAPA cabang ini (hanya persentase)</small><div class="cnt" style="margin-top:8px">${histChips || '<span class="sb" style="color:var(--muted)">Belum ada riwayat.</span>'}</div></div>
     ${isMem(CP.D) ? '' : '<div class="err">Rekomendasi disusun oleh auditor. Akun Anda dapat mengisi tindak lanjut bila terdaftar sebagai auditee cabang ini.</div>'}
@@ -992,25 +1170,65 @@ function openAccount(){
     <div class="acc"><span class="av">${esc(initials(S.user))}</span><div style="min-width:0"><b>${esc(S.user.nama)}</b><small>${esc(S.user.email)}</small></div></div>
     <div class="kv"><small>Peran</small><b>${role}</b></div>
     ${canWrite() ? '' : '<div class="err">Akun ini belum terdaftar sebagai auditor. Minta admin menambahkan emailnya di sheet PENGGUNA.</div>'}
-    <div class="row"><button class="btn" id="accHelp" type="button">Bantuan</button><button class="btn pri" id="accClose" type="button">Tutup</button></div></div></div>`;
+    <div class="row"><button class="btn" id="accHelp" type="button">Bantuan</button><button class="btn" id="accOut" type="button">Keluar</button><button class="btn pri" id="accClose" type="button">Tutup</button></div>
+    <a class="lnk" href="https://accounts.google.com/AccountChooser" target="_blank" rel="noopener" style="text-align:center">Ganti akun Google</a></div></div>`;
   const close = () => $('#layer').innerHTML = '';
   $('#accHelp').onclick = () => { close(); go('bantuan'); };
+  $('#accOut').onclick = () => { close(); try { sessionStorage.removeItem(LOGIN_KEY); } catch(e){} S.D = null; loginShow('ready'); };
   $('#accClose').onclick = close; $('#sheet').onclick = e => { if (e.target.id === 'sheet') close(); };
 }
 $('#fab').onclick = () => { if (!S.user) return toast('Data akun belum dimuat. Coba lagi sebentar.'); openNew(); };
 $('#userAv').onclick = openAccount; $('#bnAcc').onclick = openAccount;
-$('#bnSearch').onclick = () => { // buka kolom cari di halaman yang sedang tampil
-  const focusIt = () => { const el = $('#dq') || $('#sq'); if (el) { el.scrollIntoView({block:'center'}); el.focus(); } };
-  if (['dokumen','isi'].includes(S.view)) focusIt(); else { go('dokumen'); setTimeout(focusIt, 700); } };
 try { if (localStorage.getItem('mkt-nav-rail') === '1') $('#shell').classList.add('rail'); } catch(e){}
 $('#navRail').onclick = () => { const on = $('#shell').classList.toggle('rail'); try { localStorage.setItem('mkt-nav-rail', on ? '1' : '0'); } catch(e){} };
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-go], .nav a[data-v], .bnav a[data-v]'); if (!a) return;
   e.preventDefault(); const v = a.dataset.go || a.dataset.v;
   if (v === 'layanan') refreshDoc();
-  go(v);
+  if (!a.dataset.go && a.dataset.v) return navTo(v); // menu utama
+  NAVT++; go(v);
 });
 try { google.script.history.setChangeHandler(e => { if (e.state && e.state.v) go(e.state.v, false); }); } catch(e){}
 $('#userEm').textContent = ''; $('#userAv').textContent = '…';
-go('dokumen');
+/* ---------- layar masuk: identitas dari akun Google kantor (tanpa kata sandi di aplikasi) ---------- */
+const LOGIN_KEY = 'mkt-login-v1';
+const loginDone = () => { try { return sessionStorage.getItem(LOGIN_KEY) === meEm(); } catch(e){ return false; } };
+function loginShow(state, info){
+  const el = $('#login'); el.hidden = false; document.body.classList.add('locked');
+  const logo = (document.querySelector('.brand .logo') || {}).src || '';
+  const deco = '<i class="d d1"></i><i class="d d2"></i><i class="d d3"></i><i class="d d4"></i><i class="d d5"></i>';
+  const head = `<img class="lg-logo" src="${logo}" alt=""><h1>Audit SOP<br>Operasional</h1><p class="lg-sub">PT Masaji Kargosentra Tama</p>`;
+  if (state === 'cek'){ el.innerHTML = `<div class="lg">${deco}<div class="lg-in">${head}<div class="lg-wait" role="status"><span class="spin dark" aria-hidden="true"></span><b>Mohon tunggu…</b><small>Memeriksa akun Google Anda</small></div></div></div>`; return; }
+  if (state === 'err'){ el.innerHTML = `<div class="lg">${deco}<div class="lg-in">${head}<div class="lg-err">${esc((info && info.message) || String(info || 'Akun tidak dapat dibaca.'))}</div>
+    <button class="lg-btn" id="lgRetry" type="button">Coba lagi</button><a class="lg-link" href="https://accounts.google.com/AccountChooser" target="_blank" rel="noopener">Ganti akun Google</a></div></div>`;
+    $('#lgRetry').onclick = loginBoot; return; }
+  const u = S.user || {}, B = window.BOOT || {}, role = {admin:'Admin', auditor:'Auditor'}[u.peran] || 'Hanya lihat';
+  const nm = firstName();
+  el.innerHTML = `<div class="lg">${deco}<div class="lg-in">${head}
+    <p class="lg-hi">Halo${nm ? ', ' + esc(nm) : ''}</p>
+    <div class="lg-field"><label>Akun Google</label><div class="lg-val">${esc(u.email || '')}</div></div>
+    <div class="lg-field"><label>Peran</label><div class="lg-val">${role}</div></div>
+    ${canWrite() ? '' : '<div class="lg-note">Akun ini belum terdaftar sebagai auditor, jadi Anda hanya bisa melihat.</div>'}
+    <button class="lg-btn" id="lgGo" type="button">${B.a && B.d ? 'Lanjutkan' : 'Masuk'}</button>
+  </div>
+    <small class="lg-foot">Masuk dengan akun Google kantor Anda (@samudera.id).</small></div>`;
+  const go1 = $('#lgGo'); go1.onclick = () => { try { sessionStorage.setItem(LOGIN_KEY, meEm()); } catch(e){} try { navigator.vibrate && navigator.vibrate(8); } catch(_){} loginEnter(); };
+  go1.focus();
+}
+function loginEnter(){
+  const el = $('#login'); el.classList.add('out');
+  setTimeout(() => { el.hidden = true; el.classList.remove('out'); el.innerHTML = ''; document.body.classList.remove('locked'); }, 320);
+  showUser(); setBadges();
+  const B = window.BOOT || {};
+  if (B.a && B.d) { window.BOOT = {}; return openDoc(B.d, B.a === 'ba' ? 'ba' : 'setuju'); }
+  go('dashboard');
+}
+async function loginBoot(){
+  loginShow('cek');
+  try { const r = await API('apiBootstrap'); S.user = r.user; S.docs = r.docs; S.staff = r.staff || []; S.nextNo = r.nextNo; }
+  catch(e){ return loginShow('err', e); }
+  if (loginDone()) return loginEnter();
+  loginShow('ready');
+}
+loginBoot();
 </script>
