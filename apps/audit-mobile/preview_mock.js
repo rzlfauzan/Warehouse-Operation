@@ -41,7 +41,7 @@
     const cc = String(f.cc || '').split(/[\s,;]+/).filter(Boolean); cc.forEach(e => { if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Error('Email CC "' + e + '" belum benar.'); });
     const members = (f.members || []).map(e => staff.find(s => s.email === e && s.peran !== 'auditee')).filter(Boolean).map(s => ({email: s.email, nama: s.nama}));
     return {date: f.date, end, cc, lead: leadS, doc: {periode: f.periode || '', dept: f.dept || '', kepJab: f.kepJab || '', kepNama: f.kepNama.trim(), bhName: f.bhName.trim(), bhEmail: f.bhEmail.trim().toLowerCase(), pic: (f.sop || []).filter(x => x.ya && x.pic).map(x => x.pic).join(', '), note: f.note || '', members: members.filter(m => m.email !== leadS.email), sop: f.sop}}; };
-  const BAR = [{k:'ops', lvl:1, label:'PIC Auditee Departemen Operation'}, {k:'hse', lvl:1, label:'PIC Auditee Departemen HSE'}, {k:'lead', lvl:2, label:'Lead Auditor'}, {k:'bh', lvl:3, label:'Branch Head'}];
+  const BAR = [{k:'ops', lvl:1, label:'PIC Auditee Departemen Operation'}, {k:'hse', lvl:1, label:'PIC Auditee Departemen HSE'}, {k:'lead', lvl:3, label:'Lead Auditor'}, {k:'bh', lvl:2, label:'Branch Head'}];
   const baOf = d => Object.assign({no:'', temuan:'', picOps:'', picOpsEmail:'', picHse:'', picHseEmail:'', st:'draft', lvl:1, ap:{}, rej:null, cc:''}, d.ba || {});
   const baWho = (d, b, k) => k === 'ops' ? {nama: b.picOps, email: b.picOpsEmail} : k === 'hse' ? {nama: b.picHse, email: b.picHseEmail} : k === 'lead' ? {nama: d.leadName, email: d.lead} : {nama: d.bhName, email: d.bhEmail};
   const baTo = (d, b, lvl) => BAR.filter(r => r.lvl === lvl && !b.ap[r.k]).map(r => baWho(d, b, r.k).email);

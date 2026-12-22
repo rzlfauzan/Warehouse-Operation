@@ -94,15 +94,15 @@ Cabang uji: pakai satu cabang, misalnya **SRG**. Isi **Catatan** cover dengan `[
 | F-152 | Pakai jalan pintas: ubah `status` jadi `final` di sheet DOKUMEN. Muat ulang aplikasi. | Dokumen berstatus **Final, terkunci**. Isian langkah tidak bisa diubah. | |
 | F-153 | Akun A: **Lihat ringkasan › Berita Acara**. Isi Nomor BA, tekan **Isi dari daftar NC**, ringkas temuan. Isi nama dan **email** OPS dan HSE. Tekan **Simpan isian**. | Tersimpan. Pratinjau dokumen di bawah ikut berubah. Tertulis **DRAFT** di atas dokumen. | |
 | F-154 | Kosongkan email HSE lalu tekan **Kirim untuk persetujuan**. | Pesan "Email PIC HSE belum benar". Isi lagi. | |
-| F-155 | Tekan **Kirim untuk persetujuan**. | Popup pratinjau email: Kepada = OPS dan HSE saja (level 1). **BH dan Lead belum menerima email.** | |
-| F-156 | Kirim. | Toast "Berita Acara diajukan". Panel **Alur persetujuan**: OPS dan HSE "Menunggu", Lead dan BH "Antre". Form isian terkunci. | |
-| F-157 | Akun OPS: buka tombol di email. | Terbuka halaman Berita Acara. Ada kartu **Giliran Anda** dengan **Setujui** dan **Tolak**. | |
-| F-158 | OPS tekan **Setujui**. | Status OPS "Disetujui jam …". Di bawah tertulis "Disetujui secara elektronik" di kolom PIC Operation. **Lead belum menerima email** (HSE belum setuju). | |
-| F-159 | Akun HSE: buka link, **Setujui**. | Toast "diteruskan ke level berikutnya". Akun A menerima email level 2. | |
-| F-160 | Akun A (lead): buka link, **Setujui**. | BH menerima email level 3. | |
-| F-161 | Akun BH: buka link, **Setujui**. | Banner hijau **Disetujui lengkap**. Tulisan DRAFT hilang. Keempat kolom persetujuan terisi nama, email, waktu. | |
+| F-155 | Tekan **Kirim untuk persetujuan**. | Popup pratinjau email: Kepada = OPS dan HSE saja (level 1). **BH dan Lead belum menerima email.** Urutan persetujuan: level 1 OPS dan HSE, level 2 BH, level 3 Lead Auditor (selalu terakhir). | |
+| F-156 | Kirim. | Toast "Berita Acara diajukan". Panel **Alur persetujuan**: OPS dan HSE "Menunggu", BH dan Lead "Antre". Tombol **Cetak / simpan PDF** di bawah dokumen terkunci (ikon gembok). Form isian terkunci. | |
+| F-157 | Akun OPS: buka tombol di email. | Terbuka halaman Berita Acara tampilan cabang: kartu kuning **Giliran Anda** dengan **Setujui** dan **Tolak** paling atas, tiga langkah bulat (PIC, Branch Head, Lead Auditor), lalu **Baca Berita Acara** (tertutup). Tidak ada kalimat deskripsi. | |
+| F-158 | OPS tekan **Setujui**. | Status OPS "Disetujui jam …". Di bawah tertulis "Disetujui secara elektronik" di kolom PIC Operation. **BH dan Lead belum menerima email** (HSE belum setuju). | |
+| F-159 | Akun HSE: buka link, **Setujui**. | Toast "diteruskan ke level berikutnya". **BH** menerima email level 2. Lead belum. | |
+| F-160 | Akun BH: buka link, **Setujui**. | Akun A (lead) menerima email level 3. | |
+| F-161 | Akun A (lead): buka link, **Setujui** (terakhir). | Banner hijau **Disetujui lengkap**. Tulisan DRAFT hilang. Keempat kolom persetujuan terisi nama, email, waktu. | |
 | F-162 | Cek email semua pihak. | Semua menerima email "disetujui lengkap" berisi tabel persetujuan. | |
-| F-163 | Tekan **Cetak / simpan PDF**. | Dialog cetak terbuka. Hasil PDF: A4, hanya isi BA (tanpa menu dan footer), tabel tidak terpotong jelek, bagian VII muat. | |
+| F-163 | Tombol **Cetak / simpan PDF** (di bawah dokumen) kini aktif tanpa gembok. Tekan. | Dialog cetak terbuka. Hasil PDF: A4, hanya isi BA (tanpa menu dan footer), tabel tidak terpotong jelek, bagian VII muat. | |
 
 ---
 
@@ -141,7 +141,7 @@ Siapkan dokumen uji dengan `status` = `final` (jalan pintas), jadwal disetujui, 
 | ID | Langkah | Harapan | Hasil |
 |---|---|---|---|
 | F-221 | Ajukan BA. **Sebelum OPS dan HSE menyetujui**, akun BH buka link BA dan tekan Setujui (jika tombol tidak muncul, coba lewat link). | Tidak ada tombol, atau pesan "Belum giliran Anda … menunggu PIC Operation dan HSE". | |
-| F-222 | Akun A (lead) mencoba menyetujui sebelum level 1 selesai. | Sama: belum giliran. | |
+| F-222 | Akun A (lead) mencoba menyetujui sebelum level 1 dan BH selesai. | Sama: belum giliran. Lead hanya bisa setuju paling akhir, setelah BH. | |
 | F-223 | OPS menyetujui, lalu OPS menekan setujui lagi. | "Anda sudah menyetujui". Level 2 belum jalan karena HSE belum. | |
 | F-224 | Akun A coba **Simpan isian** saat BA diproses. | Form terkunci. Tidak bisa diubah. | |
 | F-225 | HSE menekan **Tolak**, alasan pendek (3 huruf), kirim. | Ditolak: minimal 5 huruf. | |
@@ -189,8 +189,14 @@ Siapkan dokumen uji dengan `status` = `final` (jalan pintas), jadwal disetujui, 
 | F-323 | Putar layar ke mode lanjut (landscape) dan kembali. | Tata letak tetap rapi, header dan bar bawah tidak menimpa konten saat scroll. | |
 | F-324 | Isi form cover dengan keyboard HP. | Kolom aktif tidak tertutup keyboard. Popup pratinjau email bisa di-scroll sampai tombol kirim. | |
 | F-325 | Foto dari kamera: ambil foto langkah dan foto lampiran CAPA. | Terunggah dan thumbnail tampil. Ukuran wajar (diperkecil). | |
-| F-326 | Halaman Berita Acara: tabel di layar sempit. | Bisa digeser mendatar, tidak merusak halaman. | |
+| F-326 | Halaman Berita Acara: preview dokumen di layar sempit. | Tampil seperti selembar A4 pas lebar layar. Tombol − dan + memperbesar (60%, 80%, 100%), bisa digeser. Tabel dan kolom tanda tangan tidak bertumpuk. | |
 | F-327 | **Cetak BA dari HP**: menu cetak browser, pilih **Simpan sebagai PDF**. | Bila tidak bisa atau hasil jelek, catat. Cadangan: cetak dari laptop. | |
+| F-328 | Sebelum semua menyetujui: lihat tombol **Cetak / simpan PDF** (di bawah dokumen) dan coba cetak lewat menu browser. | Tombol nonaktif dengan gembok. Hasil cetak kosong (isi BA tidak ikut tercetak). | |
+| F-329 | **Akses cabang**: login akun auditee cabang A, lalu cek Dokumen, CAPA, Dashboard. | Hanya cabang sendiri yang tampil. Tidak ada dokumen, angka, atau CAPA cabang lain. | |
+| F-330 | Akun auditee buka langsung tautan dokumen cabang lain (jika ada ID-nya). | Ditolak: "Akun Anda tidak punya akses ke dokumen ini". | |
+| F-331 | Akun belum terdaftar di PENGGUNA (bukan BH dan PIC): buka aplikasi. | Tidak ada dokumen yang tampil. | |
+| F-332 | Akun PIC: buka CAPA dan tugasnya. | Tampilan cabang: ringkasan "tugas menunggu" dengan hitung mundur, layar tugas dengan tombol progres (Belum mulai, 25%, 50%, 75%, Selesai). Selesai tanpa isi hasil ditolak. Tanpa deskripsi. | |
+| F-333 | Navigasi bawah di HP. | Bar putih penuh dengan lekukan dan tombol + menonjol di tengah (auditor). Akun cabang: 4 menu tanpa tombol +. | |
 
 ---
 

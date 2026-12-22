@@ -37,6 +37,36 @@ function doGet(e) {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
 }
+/** Hak lihat dokumen. Auditor/admin: semua. Selain itu: hanya cabangnya sendiri, dokumen yang ia jadi PIC CAPA-nya, atau tempat ia tercatat sebagai Branch Head, lead, atau PIC Berita Acara. */
+function picDocsOf_(u) {
+  var e = String(u.email).toLowerCase(), out = {};
+  rows_('CAPA').forEach(function (r) { if (String(r.pic_email || '').toLowerCase() === e) out[String(r.doc_id)] = 1; });
+  return out;
+}
+function canSeeDoc_(u, doc, picDocs) {
+  if (isAuditor_(u)) return true;
+  var e = String(u.email).toLowerCase(), b = doc.ba || {};
+  if (bolehCabang_(u, doc.site) || (picDocs && picDocs[String(doc.id)])) return true;
+  return [doc.bhEmail, doc.lead, b.picOpsEmail, b.picHseEmail].some(function (x) { return String(x || '').toLowerCase() === e; });
+}
+function mustSee_(u, doc) {
+  if (!canSeeDoc_(u, doc, isAuditor_(u) ? null : picDocsOf_(u))) throw new Error('Akun Anda tidak punya akses ke dokumen ini. Anda hanya bisa melihat dokumen cabang Anda sendiri.');
+}
+/** Data master dikirim ke browser. Non-auditor hanya menerima cabang yang boleh ia lihat, sehingga cabang lain tidak ada di halaman sama sekali. */
+function dataJs_() {
+  var u = null; try { u = user_(); } catch (e) {}
+  if (u && isAuditor_(u)) return include('Data');
+  var ok = {};
+  if (u) {
+    String(u.cabang || '').toUpperCase().split(/[\s,;]+/).forEach(function (c) { if (c) ok[c] = 1; });
+    var pd = picDocsOf_(u);
+    rows_('DOKUMEN').map(docFromRow_).forEach(function (d) { if (canSeeDoc_(u, d, pd)) ok[String(d.site).toUpperCase()] = 1; });
+  }
+  var D = JSON.parse(JSON.stringify(getData_()));
+  D.sites = D.sites.filter(function (s) { return ok[String(s.code).toUpperCase()]; });
+  D.sheets = D.sheets.filter(function (s) { return ok[String(s.site).toUpperCase()]; });
+  return '<script>\nconst DATA = ' + JSON.stringify(D).replace(/</g, '\\u003c') + ';\n</script>\n';
+}
 function include(name) { return HtmlService.createHtmlOutputFromFile(name).getContent(); }
 
 /* ================= setup (jalankan sekali dari editor) ================= */
@@ -231,13 +261,14 @@ function withLock_(fn) {
 /* ================= API untuk halaman ================= */
 function apiBootstrap() {
   var u = user_(), all = rows_('HASIL');
-  var docs = rows_('DOKUMEN').map(docFromRow_).map(function (d) { d.sum = summarize_(d, answersOf_(d.id, all)); delete d._row; return d; });
+  var pd = isAuditor_(u) ? null : picDocsOf_(u);
+  var docs = rows_('DOKUMEN').map(docFromRow_).filter(function (d) { return canSeeDoc_(u, d, pd); }).map(function (d) { d.sum = summarize_(d, answersOf_(d.id, all)); delete d._row; return d; });
   var staff = isAuditor_(u) ? rows_('PENGGUNA').filter(function (r) { return r.aktif === true || String(r.aktif).toUpperCase() === 'TRUE'; })
     .map(function (r) { return { nama: String(r.nama || r.email), email: String(r.email), peran: String(r.peran || '').toLowerCase(), cabang: String(r.cabang || '') }; }) : [];
   return { user: u, docs: docs, staff: staff, nextNo: FORM_PREFIX + ('000' + (PropertiesService.getScriptProperties().getProperty('NEXT_NO') || FIRST_NO)).slice(-4) };
 }
 function apiGetDoc(id) {
-  user_(); var d = findDoc_(id); delete d._row;
+  var u = user_(), d = findDoc_(id); mustSee_(u, d); delete d._row;
   return { doc: d, ans: answersOf_(id) };
 }
 /** Rapikan isian cover dari form. Lempar error bila ada yang kurang. */
@@ -575,8 +606,9 @@ function ncKeys_(doc) { // {"bagian|no": temuan} untuk semua langkah NC di dokum
   return out;
 }
 function apiCapaOverview() {
-  user_(); var by = {}, out = {};
-  rows_('CAPA').map(capaFromRow_).forEach(function (c) { (by[c.doc] = by[c.doc] || []).push(c); });
+  var u = user_(), by = {}, out = {}, ok = null;
+  if (!isAuditor_(u)) { ok = {}; var pd = picDocsOf_(u); rows_('DOKUMEN').map(docFromRow_).forEach(function (d) { if (canSeeDoc_(u, d, pd)) ok[d.id] = 1; }); }
+  rows_('CAPA').map(capaFromRow_).filter(function (c) { return !ok || ok[c.doc]; }).forEach(function (c) { (by[c.doc] = by[c.doc] || []).push(c); });
   Object.keys(by).forEach(function (k) { out[k] = capaSum_(by[k]); });
   return out;
 }
@@ -586,14 +618,16 @@ function apiCapaMine() { // tugas CAPA yang ditunjuk ke akun ini (belum Closed)
     .map(function (c) { var d = docs[c.doc]; return { doc: c.doc, no: d.no, site: d.site, n: c.no, id: c.id, prio: c.prio, issue: c.issue, rec: c.rec, target: c.target, status: c.status, pct: c.pct, isNew: !c.seen }; });
 }
 function apiCapaList(docId) {
-  var u = user_(), doc = findDoc_(docId); delete doc._row;
-  var all = rows_('CAPA').map(capaFromRow_), mine = all.filter(function (c) { return c.doc === String(docId); }).sort(function (a, b) { return a.no - b.no; });
+  var u = user_(), doc = findDoc_(docId); mustSee_(u, doc); delete doc._row;
+  var all = rows_('CAPA').map(capaFromRow_), mine = all.filter(function (c) { return c.doc === String(docId) && (isAuditor_(u) || bolehCabang_(u, doc.site) || isPic_(u, c)); }).sort(function (a, b) { return a.no - b.no; });
   var sh = sheet_('CAPA'), jn = COLS.CAPA.indexOf('notif_dibaca') + 1;
   mine.forEach(function (c) { if (isPic_(u, c) && !c.seen) { var t = new Date(); sh.getRange(c._row, jn).setValue(t); c.seen = t.getTime(); } delete c._row; });
   var others = rows_('DOKUMEN').map(docFromRow_).filter(function (d) { return d.site === doc.site && d.id !== doc.id && d.id.indexOf('hist-') !== 0; })
     .map(function (d) { var s = capaSum_(all.filter(function (c) { return c.doc === d.id; })); return { id: d.id, no: d.no, date: d.date, items: s.items, pct: s.pct }; })
     .filter(function (o) { return o.items > 0; });
-  return { doc: doc, items: mine, nc: ncKeys_(doc), others: others, user: u, people: isAuditor_(u) ? peopleOf_(doc.site) : [] };
+  var nc = ncKeys_(doc);
+  if (!isAuditor_(u)) { var keep = {}; mine.forEach(function (c) { c.refs.forEach(function (k) { keep[k] = 1; }); }); Object.keys(nc).forEach(function (k) { if (!keep[k]) delete nc[k]; }); }
+  return { doc: doc, items: mine, nc: nc, others: others, user: u, people: isAuditor_(u) ? peopleOf_(doc.site) : [] };
 }
 function apiCapaSave(docId, f) {
   var u = user_(); mustWrite_(u);
@@ -730,12 +764,12 @@ function apiSetPic(docId, part, nama) {
 }
 
 /* ================= persetujuan Berita Acara (berjenjang, dari terbawah ke tertinggi) ================= */
-/* Level 1: PIC Auditee Operation dan HSE (paralel) -> level 2: Lead Auditor -> level 3: Branch Head. Ubah urutan di sini. */
+/* Level 1: PIC Auditee Operation dan HSE (paralel) -> level 2: Branch Head -> level 3: Lead Auditor (selalu terakhir). Ubah urutan di sini. */
 var BA_ROLES = [
   { k: 'ops', lvl: 1, label: 'PIC Auditee Departemen Operation' },
   { k: 'hse', lvl: 1, label: 'PIC Auditee Departemen HSE' },
-  { k: 'lead', lvl: 2, label: 'Lead Auditor' },
-  { k: 'bh', lvl: 3, label: 'Branch Head' }
+  { k: 'lead', lvl: 3, label: 'Lead Auditor' },
+  { k: 'bh', lvl: 2, label: 'Branch Head' }
 ];
 function baOf_(doc) {
   var b = doc.ba || {};

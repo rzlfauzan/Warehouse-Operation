@@ -198,12 +198,11 @@ async function vDocs(){
   if (S.view !== 'dokumen') return;
   const byUpd = (a,b) => (b.upd||0) - (a.upd||0);
   const row = d => {
-    const s = site(d.site), t = d.sum, pr = t.total ? Math.round(t.done/t.total*100) : 0, pct = (t.C+t.NC) ? t.C/(t.C+t.NC) : null;
+    const s = site(d.site), t = d.sum, pr = t.total ? Math.round(t.done/t.total*100) : 0;
     return `<button class="doc" data-doc="${esc(d.id)}" type="button">
       <span class="tile tn-${siteTint(d.site)}">${esc(d.site)}</span>
-      <span class="dmain"><span class="dtop"><span class="no">${esc(d.no)}</span>${isMdn(d) ? '<span class="pill p-mdn">SOP Medan</span>' : ''}<span class="pill ${d.status === 'final' ? 'p-final">Final' : 'p-draft">Draft'}</span></span>
-        <span class="meta"><span><b>${esc(s ? s.name : d.site)}</b></span><span>${fmtDate(d.date)}</span>
-          <span>${t.done + '/' + t.total + ' langkah'}</span><span>Compliance ${pctTxt(pct)}</span><span class="ld">${esc(d.leadName || '')}</span></span></span>
+      <span class="dmain"><span class="dtop"><b class="cab">${esc(s ? s.name : d.site)}</b><span class="pill ${d.status === 'final' ? 'p-final">Final' : 'p-draft">Draft'}</span></span>
+        <span class="meta"><span>${esc(d.no)}</span><span>${t.done + '/' + t.total} langkah</span></span></span>
       ${CHEV}
       <span class="bar">${barI(pr)}</span></button>`; };
   const rowArc = d => { const s = site(d.site), p = pctOf(d); // arsip: ringkas, hanya cabang, nomor audit, dan % Compliance
@@ -763,7 +762,7 @@ const BA_RM = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 
 function baSops(d){ const l = (d.sop && d.sop.length) ? d.sop : ((site(d.site) || {}).cover || {}).sop || []; return l; }
 function baNcList(d){ const out = []; parts(d).forEach(p => partItems(d, p).items.forEach(i => { const a = ansOf(p, i.n); if (a.g === 'NC') out.push(`${p.label} no. ${i.n}: ${String(a.f || i.c).trim()}`); })); return out; }
 /* persetujuan berjenjang: level 1 PIC Operation dan HSE (paralel) -> level 2 Lead Auditor -> level 3 Branch Head. Harus sama dengan BA_ROLES di Code.gs */
-const BA_ROLES = [{k:'ops', lvl:1, label:'PIC Auditee Departemen Operation'}, {k:'hse', lvl:1, label:'PIC Auditee Departemen HSE'}, {k:'lead', lvl:2, label:'Lead Auditor'}, {k:'bh', lvl:3, label:'Branch Head'}];
+const BA_ROLES = [{k:'ops', lvl:1, label:'PIC Auditee Departemen Operation'}, {k:'hse', lvl:1, label:'PIC Auditee Departemen HSE'}, {k:'lead', lvl:3, label:'Lead Auditor'}, {k:'bh', lvl:2, label:'Branch Head'}];
 const baState = d => Object.assign({no:'', temuan:'', picOps:'', picOpsEmail:'', picHse:'', picHseEmail:'', st:'draft', lvl:1, ap:{}, rej:null, cc:''}, d.ba || {});
 const baWho = (d, b, k) => k === 'ops' ? {nama: b.picOps, email: b.picOpsEmail} : k === 'hse' ? {nama: b.picHse, email: b.picHseEmail} : k === 'lead' ? {nama: d.leadName, email: d.lead} : {nama: d.bhName, email: d.bhEmail};
 const baMine = (d, b) => b.st !== 'review' ? [] : BA_ROLES.filter(r => r.lvl === b.lvl && !(b.ap || {})[r.k] && String(baWho(d, b, r.k).email || '').toLowerCase() === meEm());
@@ -798,8 +797,8 @@ function baHtml(d, f){
     <p>Hasil CAPA akan diverifikasi oleh Lead Auditor dan dilaporkan kepada Head Office.</p>
     <h3>VII. PERSETUJUAN</h3>
     <p>Berita Acara ini dibuat dan disetujui secara elektronik sebagai bukti bahwa proses Audit SOP ${esc(String(last).slice(0, 4))} telah dilaksanakan sesuai ketentuan yang berlaku. Persetujuan melalui akun Google kantor masing-masing menggantikan tanda tangan.</p>
-    <table class="sig"><tr><th>Lead Auditor</th><th>Branch Head<br>Cabang ${esc(s.name)}</th><th>PIC Auditee<br>Departemen Operation</th><th>PIC Auditee<br>Departemen HSE</th></tr>
-      <tr>${sig('lead')}${sig('bh')}${sig('ops')}${sig('hse')}</tr></table></article>`;
+    <table class="sig"><tr><th>PIC Auditee<br>Departemen Operation</th><th>PIC Auditee<br>Departemen HSE</th><th>Branch Head<br>Cabang ${esc(s.name)}</th><th>Lead Auditor</th></tr>
+      <tr>${sig('ops')}${sig('hse')}${sig('bh')}${sig('lead')}</tr></table></article>`;
 }
 async function vBA(){
   const d = S.D.doc, s = site(d.site), hist = isHist(d), mem = isMem(d) && !hist, b = baState(d);
@@ -811,19 +810,28 @@ async function vBA(){
     if (a) return `<span class="pill p-final">Disetujui ${esc(fmtAt(a.at))}</span>`;
     if (b.st === 'review') return r.lvl === b.lvl ? '<span class="pill p-draft">Menunggu</span>' : '<span class="pill p-opt">Antre</span>';
     return '<span class="pill p-opt">–</span>'; };
+  const cab = !mem && !hist, fin = b.st === 'final';
+  const short = r => r.label.replace('PIC Auditee Departemen ', 'PIC ');
+  const lvDone = l => BA_ROLES.filter(r => r.lvl === l).every(r => (b.ap || {})[r.k]);
+  const stepper = [1, 2, 3].map(l => { const done = lvDone(l), cur = b.st === 'review' && b.lvl === l && !done;
+    return `<div class="bst ${done ? 'ok' : cur ? 'cur' : ''}"><i>${done ? '\u2713' : l}</i><span>${esc(BA_ROLES.filter(r => r.lvl === l).map(short).join(' + '))}</span></div>`; }).join('');
+  const waiting = b.st === 'review' ? BA_ROLES.filter(r => r.lvl === b.lvl && !(b.ap || {})[r.k]).map(short).join(' dan ') : '';
   const chain = [1, 2, 3].map(l => BA_ROLES.filter(r => r.lvl === l).map(r => { const w = baWho(d, b, r.k);
     return `<div class="ach"><span class="lv">Level ${l}</span><span class="who"><b>${esc(r.label)}</b><small>${esc(w.nama || '(belum diisi)')}${w.email ? ' · ' + esc(w.email) : ''}</small></span>${stPill(r)}</div>`; }).join('')).join('');
+  const paper = `<div class="bview"><div class="bzoom noprint"><button type="button" data-z="-" aria-label="Perkecil">\u2212</button><span id="bzl">Pas layar</span><button type="button" data-z="+" aria-label="Perbesar">+</button></div>
+    <div class="bscroll" id="bsc"><div class="bsz" id="bsz"><div class="bpage" id="bpg"><div id="baOut"></div></div></div></div></div>`;
   $('#view').innerHTML = `
     <div class="crumb noprint"><a href="#" data-go="dokumen">Dokumen audit</a><span>/</span><a href="#" data-go="layanan">${esc(d.no)}</a><span>/</span><span>Berita Acara</span></div>
-    <div class="ph noprint"><div><h1>Berita Acara ${esc(s.name)}</h1><p>Terisi otomatis dari cover, ringkasan, dan CAPA. Disetujui berjenjang lewat email, tanpa tanda tangan basah.</p></div>
-      <button class="btn go" type="button" id="baPrint">Cetak / simpan PDF</button></div>
+    <div class="ph noprint"><div><h1>Berita Acara ${esc(s.name)}</h1></div></div>
     ${hist ? '<div class="alert noprint">Arsip tidak punya Berita Acara di aplikasi.</div>' : ''}
-    ${b.st === 'rejected' && b.rej ? `<div class="alert noprint"><b>Ditolak</b> oleh ${esc(b.rej.nama)} (${esc(b.rej.role)}) pada ${esc(fmtAt(b.rej.at))}: “${esc(b.rej.alasan)}”. Perbaiki isinya, lalu ajukan ulang.</div>` : ''}
-    ${b.st === 'final' ? `<div class="card pad okbox noprint"><b>Disetujui lengkap</b><span>Semua pihak sudah menyetujui. Berita Acara siap dicetak.</span></div>` : ''}
-    ${!hist ? `<div class="card pad bachain noprint"><b>Alur persetujuan</b><small>Dari level terbawah ke tertinggi. Level berikutnya baru menerima email setelah level sebelumnya selesai.</small>${chain}</div>` : ''}
-    ${mine.length ? `<div class="card pad noprint" id="baAct" style="display:flex;flex-direction:column;gap:12px"><b>Giliran Anda: ${esc(mine.map(x => x.label).join(' dan '))}</b>
-      <span style="color:var(--muted)">Periksa Berita Acara di bawah. Persetujuan Anda tercatat atas akun ${esc(S.user.email)} dan menggantikan tanda tangan.</span><div id="baAErr"></div>
-      <div class="row" style="justify-content:flex-start;gap:10px"><button class="btn pri go" id="baOk" type="button">Setujui Berita Acara</button><button class="btn" id="baNo" type="button">Tolak</button></div></div>` : ''}
+    ${b.st === 'rejected' && b.rej ? `<div class="alert noprint"><b>Ditolak</b> oleh ${esc(b.rej.nama)} (${esc(b.rej.role)}) pada ${esc(fmtAt(b.rej.at))}: \u201c${esc(b.rej.alasan)}\u201d. ${mem ? 'Perbaiki isinya, lalu ajukan ulang.' : 'Auditor akan memperbaiki dan mengajukan ulang.'}</div>` : ''}
+    ${mine.length ? `<div class="card pad noprint baturn" id="baAct"><small>Giliran Anda</small><b>${esc(mine.map(short).join(' dan '))}</b><div id="baAErr"></div>
+      <div class="row"><button class="btn pri go" id="baOk" type="button">Setujui Berita Acara</button><button class="btn" id="baNo" type="button">Tolak</button></div></div>` : ''}
+    ${cab && !mine.length && !hist ? `<div class="card pad noprint bastat ${fin ? 'ok' : ''}"><small>Status</small><b>${fin ? 'Disetujui lengkap' : b.st === 'review' ? 'Menunggu ' + esc(waiting) : b.st === 'rejected' ? 'Ditolak, menunggu perbaikan' : 'Belum diajukan auditor'}</b></div>` : ''}
+    ${!cab && fin ? `<div class="card pad okbox noprint"><b>Disetujui lengkap</b></div>` : ''}
+    ${!hist && cab ? `<div class="card pad noprint"><div class="bsteps">${stepper}</div>
+      <details class="bdet"><summary>Rincian persetujuan</summary><div class="bachain">${chain}</div></details></div>` : ''}
+    ${!hist && !cab ? `<div class="card pad bachain noprint"><b>Alur persetujuan</b>${chain}</div>` : ''}
     ${mem ? `<form class="card pad baform noprint" id="baForm" novalidate>
       <div class="f full"><label for="baNo2">Nomor BA</label><input class="in" id="baNo2" maxlength="60" value="${esc(b.no)}" placeholder="435/BA/OPS/${esc(d.site)}/${BA_RM[mon] || 'VII'}/${String(last).slice(0, 4)}" ${can ? '' : 'disabled'}></div>
       <div class="f full"><label for="baTm">Temuan utama</label><textarea class="in" id="baTm" rows="6" maxlength="4000" placeholder="Satu temuan per baris" ${can ? '' : 'disabled'}>${esc(b.temuan)}</textarea>
@@ -839,17 +847,27 @@ async function vBA(){
         ${b.st === 'review' ? '<button class="btn" type="button" id="baRemind">Kirim pengingat</button>' : ''}
         ${b.st === 'review' || b.st === 'rejected' ? '<button class="btn" type="button" id="baWd">Tarik kembali untuk diubah</button>' : ''}</div>
       ${can && d.status !== 'final' ? '<small class="full">Kunci dokumen audit dulu. Berita Acara baru bisa diajukan setelah angka final.</small>' : ''}</form>` : ''}
-    <div class="bawrap"><div id="baOut"></div></div>`;
+    ${cab && !hist ? `<details class="card pad bacard" ${mine.length ? '' : 'open'}><summary>Baca Berita Acara</summary>${paper}</details>` : paper}
+    ${hist ? '' : `<div class="baprint noprint"><button class="btn pri go block" type="button" id="baPrint" ${fin ? '' : 'disabled'}>${fin ? 'Cetak / simpan PDF' : '\uD83D\uDD12 Cetak / simpan PDF'}</button></div>`}`;
+  document.body.classList.toggle('ba-ok', fin);
   const val = id => { const e = $(id); return e ? e.value : ''; };
   const form = () => ({no: val('#baNo2'), temuan: val('#baTm'), picOps: val('#baOps'), picOpsEmail: val('#baOpsE'), picHse: val('#baHse'), picHseEmail: val('#baHseE')});
-  const draw = () => { $('#baOut').innerHTML = baHtml(d, Object.assign({}, b, can ? form() : {})); };
-  draw();
-  $('#baPrint').onclick = () => { const old = document.title; document.title = 'Berita Acara ' + (b.no || d.no).replace(/[\/\\]/g, '-'); window.print(); setTimeout(() => document.title = old, 800); };
+  let zi = 0; const ZS = [0, .6, .8, 1]; // 0 = pas layar
+  const fit = () => { const sc = $('#bsc'), pg = $('#bpg'), sz = $('#bsz'); if (!sc || !pg) return;
+    const inner = Math.max(200, sc.clientWidth - 20), base = Math.min(1, inner / 794), s = ZS[zi] ? Math.max(ZS[zi], base) : base;
+    pg.style.transform = 'scale(' + s + ')'; sz.style.width = Math.round(794 * s) + 'px'; sz.style.height = Math.round(pg.offsetHeight * s) + 'px';
+    const l = $('#bzl'); if (l) l.textContent = ZS[zi] ? Math.round(s * 100) + '%' : 'Pas layar'; };
+  const draw = () => { $('#baOut').innerHTML = baHtml(d, Object.assign({}, b, can ? form() : {})); fit(); };
+  draw(); setTimeout(fit, 60); setTimeout(fit, 400);
+  const bz = document.querySelector('.bzoom'); if (bz) bz.onclick = e => { const t = e.target.closest('[data-z]'); if (!t) return; zi = Math.max(0, Math.min(ZS.length - 1, zi + (t.dataset.z === '+' ? 1 : -1))); fit(); };
+  window.onresize = fit;
+  const bd = document.querySelector('.bacard'); if (bd) bd.addEventListener('toggle', fit);
+  const pb = $('#baPrint'); if (pb) pb.onclick = () => { if (!fin) return; const old = document.title; document.title = 'Berita Acara ' + (b.no || d.no).replace(/[\/\\]/g, '-'); window.print(); setTimeout(() => document.title = old, 800); };
   const upd = r => { S.D = r; const sd = (S.docs || []).find(z => z.id === d.id); if (sd) sd.ba = r.doc.ba; if (r.doc.ba && r.doc.ba.st === 'final' && b.st !== 'final') celebrate('Berita Acara lengkap!', 'Semua persetujuan berjenjang sudah terkumpul. Dokumen final.'); else toast(r.notice || 'Tersimpan'); vBA(); };
   const ok = $('#baOk'), no = $('#baNo');
   if (ok) ok.onclick = async () => { ok.disabled = true; ok.textContent = 'Menyimpan…';
     try { upd(await API('apiBAApprove', d.id)); } catch(e){ $('#baAErr').innerHTML = `<div class="err">${esc(e.message)}</div>`; ok.disabled = false; ok.textContent = 'Setujui Berita Acara'; } };
-  if (no) no.onclick = () => { $('#baAct').innerHTML = `<b>Tolak Berita Acara</b><label for="baWhy" style="font-size:12.5px;font-weight:600">Alasan penolakan</label><textarea class="in" id="baWhy" rows="4" maxlength="1000"></textarea><div id="baAErr"></div>
+  if (no) no.onclick = () => { $('#baAct').innerHTML = `<small>Tolak Berita Acara</small><label for="baWhy" style="font-size:12.5px;font-weight:600">Alasan penolakan</label><textarea class="in" id="baWhy" rows="4" maxlength="1000"></textarea><div id="baAErr"></div>
       <div class="row" style="justify-content:flex-start;gap:10px"><button class="btn" id="baBack" type="button">Batal</button><button class="btn solid" id="baSend" type="button">Kirim penolakan</button></div>`;
     $('#baBack').onclick = vBA;
     $('#baSend').onclick = async () => { const bt = $('#baSend'); bt.disabled = true; bt.textContent = 'Mengirim…';
@@ -976,7 +994,10 @@ function drawBranch(d, arsipBy){ // rincian satu cabang: skor, selisih, komposis
 }
 
 // ---------- CAPA: rekomendasi atas temuan NC ----------
+const CT = {tab:null};
 const CP = {id:null, D:null, ans:null, items:[], others:[], people:[], open:null, sel:new Set()};
+const daysLeft = t => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(t || '')); if (!m) return null; const a = new Date(+m[1], +m[2] - 1, +m[3]), b = new Date(); b.setHours(0, 0, 0, 0); return Math.round((a - b) / 864e5); };
+const dueInfo = (t, st) => { if (st === 'Closed') return ['Selesai', 'ok']; const n = daysLeft(t); if (n == null) return ['Tanpa target', '']; return n < 0 ? ['Terlambat ' + (-n) + ' hari', 'late'] : n === 0 ? ['Target hari ini', 'soon'] : n <= 3 ? ['Tinggal ' + n + ' hari', 'soon'] : ['Tinggal ' + n + ' hari', '']; };
 const stPill = s => s === 'Closed' ? 'p-final' : s === 'In Progress' ? 'p-draft' : 'p-NC';
 const prPill = p => p === 'High' ? 'p-NC' : p === 'Medium' ? 'p-draft' : 'p-NA';
 const isAud = () => !!S.user && (S.user.peran === 'admin' || S.user.peran === 'auditor');
@@ -997,26 +1018,33 @@ async function vCapa(){
   const mineDocs = new Set(mine.map(t => t.doc));
   const visible = d => isAud() || !S.user || S.user.peran !== 'auditee' || canFollow(d) || mineDocs.has(d.id);
   const now = S.docs.filter(d => !isHist(d) && visible(d)).sort((a, b) => (b.upd || 0) - (a.upd || 0));
-  const row = d => { const o = ov[d.id] || {items:0, issues:0, pct:null}, nc = d.sum.NC, s = site(d.site);
+  const row = d => { const o = ov[d.id] || {items:0, issues:0, pct:null}, s = site(d.site);
     return `<button class="doc" data-capa="${esc(d.id)}" type="button"><span class="tile tn-${siteTint(d.site)}">${esc(d.site)}</span>
-      <span class="dmain"><span class="dtop"><span class="no">${esc(d.no)}</span><span class="pill ${d.status === 'final' ? 'p-final">Final' : 'p-draft">Draft'}</span></span>
-        <span class="meta"><span><b>${esc(s ? s.name : d.site)}</b></span><span>${fmtDate(d.date)}</span><span>${nc} issue NC</span><span>${o.items} rekomendasi</span><span>${o.issues}/${nc} issue terkelompok</span><span>Progres ${pct1(o.pct)}</span></span></span>
-      ${CHEV}<span class="bar">${barI(Math.round(o.pct || 0))}</span></button>`; };
+      <span class="dmain"><span class="dtop"><b class="cab">${esc(s ? s.name : d.site)}</b><span class="pill ${d.status === 'final' ? 'p-final">Final' : 'p-draft">Draft'}</span></span>
+        <span class="meta"><span>${esc(d.no)}</span><span>${o.items} rekomendasi</span></span></span>${CHEV}</button>`; };
+  mine.sort((x, y) => String(x.target || '9999').localeCompare(String(y.target || '9999')));
   const mineRow = t => `<button class="doc prio-${esc(String(t.prio).toLowerCase())}" data-capa="${esc(t.doc)}" data-open="${esc(t.id)}" type="button"><span class="tile tn-${siteTint(t.site)}">${esc(t.site)}</span>
     <span class="dmain"><span class="dtop"><span class="no">${esc(t.no)} · #${t.n}</span>${t.isNew ? '<span class="pill p-NC">Baru</span>' : ''}<span class="pill ${prPill(t.prio)}">${esc(t.prio)}</span></span>
-      <span class="meta"><span><b>${esc(t.issue || t.rec)}</b></span><span>Target ${t.target ? fmtDate(t.target) : '–'}</span><span>${esc(t.status)} · ${t.pct}%</span></span></span>${CHEV}</button>`;
-  const hist = DATA.sites.filter(s => s.official && s.official.capa).map(s => { const c = s.official.capa;
-    return `<div class="card bcard tn-${siteTint(s.code)}"><span class="top2"><span class="tile">${esc(s.code)}</span><span><b>${esc(s.name)}</b><br><small style="color:var(--muted)">${esc(s.audit_no)} · ${fmtDate(s.date)}</small></span><span class="pct">${pct1(c.pct)}</span></span>
+      <span class="meta"><span><b>${esc(t.issue || t.rec)}</b></span><span class="due ${dueInfo(t.target, t.status)[1]}">${dueInfo(t.target, t.status)[0]}</span><span>${esc(t.status)} · ${t.pct}%</span></span></span>${CHEV}</button>`;
+  const histList = DATA.sites.filter(s => s.official && s.official.capa);
+  const hist = histList.map(s => { const c = s.official.capa;
+    return `<div class="card bcard tn-${siteTint(s.code)}"><span class="top2"><span class="tile">${esc(s.code)}</span><span><b>${esc(s.name)}</b><br><small style="color:var(--muted)">${esc(s.audit_no)}</small></span><span class="pct">${pct1(c.pct)}</span></span>
       <span class="bar">${barI(Math.round(c.pct))}</span>
       <span class="cnt"><span class="pill p-final">Closed ${c.closed}</span><span class="pill p-draft">In Progress ${c.prog}</span><span class="pill p-NC">Open ${c.open}</span><span class="pill p-NA">Total ${c.total}</span></span></div>`; }).join('');
+  if (!CT.tab) CT.tab = now.length ? 'now' : 'old';
+  const paneHtml = () => glassTabs(CT.tab, now.length, histList.length, 'data-ctab') + `<div class="tabpane">${CT.tab === 'now'
+    ? `<div class="docs">${now.map(row).join('') || '<div class="empty">Belum ada audit yang sedang berlangsung.</div>'}</div>`
+    : `<div class="bcards">${hist || '<div class="empty">Belum ada riwayat CAPA.</div>'}</div>`}</div>`;
+  const bindPane = () => {
+    document.querySelectorAll('[data-capa]').forEach(b => b.onclick = () => { CP.id = b.dataset.capa; CP.open = b.dataset.open || null; CP.sel = new Set(); go('capadoc'); });
+    document.querySelectorAll('[data-ctab]').forEach(b => b.onclick = () => { if (CT.tab === b.dataset.ctab) return; CT.tab = b.dataset.ctab; try { navigator.vibrate && navigator.vibrate(6); } catch(_){} $('#cpane').innerHTML = paneHtml(); bindPane(); }); };
   $('#view').innerHTML = `
-    <div class="ph"><div><h1>CAPA</h1><p>Temuan NC dikelompokkan auditor menjadi rekomendasi. Cabang yang diaudit mengisi hasil tindak lanjutnya.</p></div></div>
+    <div class="ph"><div><h1>CAPA</h1></div></div>
+    ${!isAud() ? (() => { const late = mine.filter(t => { const n = daysLeft(t.target); return n != null && n < 0; }).length, soon = mine.filter(t => { const n = daysLeft(t.target); return n != null && n >= 0 && n <= 3; }).length;
+      return `<section class="pthero"><small>Tugas tindak lanjut Anda</small><b>${mine.length ? mine.length + ' tugas menunggu' : 'Tidak ada tugas'}</b><span>${mine.length ? (late ? late + ' terlambat' : soon ? soon + ' mendekati target' : 'Semua masih sesuai jadwal') : 'Semua tindak lanjut Anda sudah selesai. Kerja bagus.'}</span></section>`; })() : ''}
     ${mine.length ? `<section class="sec"><div class="thead">Tugas untuk Anda <span class="cnt">${mine.length} action plan</span></div><div class="docs">${mine.map(mineRow).join('')}</div></section>` : ''}
-    <section class="sec"><div class="thead">Audit berjalan <span class="cnt">${now.length}</span></div>
-      <div class="docs">${now.map(row).join('') || '<div class="empty">Belum ada dokumen audit baru.</div>'}</div></section>
-    <section class="sec"><div class="thead">Riwayat CAPA Audit Half Year 2026 <span class="cnt">% temuan yang sudah Closed</span></div>
-      <div class="bcards">${hist}</div></section>`;
-  document.querySelectorAll('[data-capa]').forEach(b => b.onclick = () => { CP.id = b.dataset.capa; CP.open = b.dataset.open || null; CP.sel = new Set(); go('capadoc'); });
+    <div id="cpane">${paneHtml()}</div>`;
+  bindPane();
 }
 const ncList = () => { const out = [];
   parts(CP.D).forEach(p => partItems(CP.D, p).items.forEach(i => { const a = (CP.ans[p.key] || {})[i.n] || {}; if (a.g === 'NC') out.push({k: p.key + '|' + i.n, p, i, f: a.f || ''}); }));
@@ -1030,7 +1058,62 @@ async function vCapaDoc(){
   drawCapaDoc();
   if (CP.open) { const it = CP.items.find(c => c.id === CP.open); CP.open = null; if (it) openCapa(it); }
 }
+function drawCapaDocPIC(){
+  const d = CP.D, s = site(d.site), items = CP.items.slice().sort((x, y) => (x.status === 'Closed') - (y.status === 'Closed') || String(x.target || '9999').localeCompare(String(y.target || '9999')));
+  const done = items.filter(c => c.status === 'Closed').length, left = items.length - done, pr = items.length ? Math.round(done / items.length * 100) : 0;
+  const card = c => { const di = dueInfo(c.target, c.status);
+    return `<button class="ptask pr-${esc(c.prio)}" data-cp="${esc(c.id)}" type="button">
+      <span class="pt-row"><span class="pill ${prPill(c.prio)}">${esc(c.prio)}</span><span class="due ${di[1]}">${di[0]}</span><span class="pill ${stPill(c.status)}" style="margin-left:auto">${esc(c.status)}</span></span>
+      <b class="pt-ttl">${esc(c.issue || '(tanpa ringkasan)')}</b>
+      <span class="pt-pg"><span class="bar">${barI(c.pct)}</span><em>${c.pct}%</em></span>
+      <span class="pt-go">${c.status === 'Closed' ? 'Lihat hasil' : c.pct ? 'Lanjutkan' : 'Mulai kerjakan'} ${CHEV}</span></button>`; };
+  $('#view').innerHTML = `
+    <div class="crumb"><a href="#" data-go="capa">CAPA</a> / <span>${esc(d.no)}</span></div>
+    <div class="ph"><div><h1>${esc(s ? s.name : d.site)}</h1></div></div>
+    <section class="pthero"><small>${esc(d.no)}</small><b>${items.length ? (left ? left + ' tugas perlu Anda selesaikan' : 'Semua tugas selesai') : 'Belum ada tugas'}</b>
+      <span>${items.length ? done + ' dari ' + items.length + ' selesai' + (left ? '. Selesaikan satu per satu, progres tersimpan.' : '. Terima kasih atas kerja samanya.') : 'Auditor belum menyusun rekomendasi untuk cabang Anda.'}</span>
+      ${items.length ? `<div class="pt-bar"><i style="width:${pr}%"></i></div>` : ''}</section>
+    <div class="ptasks">${items.map(card).join('') || '<div class="empty">Belum ada rekomendasi untuk cabang Anda.</div>'}</div>`;
+  document.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => openCapa(CP.items.find(c => c.id === b.dataset.cp)));
+}
+function openCapaPIC(item){
+  const d = CP.D, fol = canFollowItem(d, item), all = ncList(), refs = all.filter(x => item.refs.includes(x.k));
+  let sel = item.status === 'Closed' ? 'done' : item.status === 'In Progress' ? String([25, 50, 75].includes(item.pct) ? item.pct : 50) : 'open';
+  const di = dueInfo(item.target, item.status), today = new Date().toISOString().slice(0, 10);
+  const STEPS = [['open', 'Belum mulai'], ['25', '25%'], ['50', '50%'], ['75', '75%'], ['done', 'Selesai']];
+  $('#layer').innerHTML = `<div class="sheet" id="sheet"><div class="card ptsk" role="dialog" aria-label="Tugas tindak lanjut">
+    <div class="pt-row"><span class="pill ${prPill(item.prio)}">Prioritas ${esc(item.prio)}</span><span class="due ${di[1]}">${di[0]}</span></div>
+    <h2 class="pt-title">${esc(item.issue || '(tanpa ringkasan)')}</h2>
+    <div class="pt-ask"><small>Yang diminta auditor</small><p>${esc(item.rec || '–')}</p>
+      <div class="pt-meta"><span>Target <b>${item.target ? fmtDate(item.target) : '–'}</b></span><span>PIC <b>${esc(item.owner || '–')}</b></span></div></div>
+    ${refs.length ? `<details class="pt-iss"><summary>${refs.length} temuan terkait</summary>${refs.map(x => `<div><b>${esc(x.p.label)} · #${x.i.n}</b> ${esc(x.i.c)}${x.f ? `<q>${esc(x.f)}</q>` : ''}</div>`).join('')}</details>` : ''}
+    ${item.before && item.before.length ? '<div class="f"><label>Foto kondisi sebelum (dari auditor)</label><div id="fl-sebelum"></div></div>' : '<div id="fl-sebelum" hidden></div>'}
+    <h3 class="pt-h">Tindak lanjut Anda</h3>
+    <div class="pt-steps" role="radiogroup" aria-label="Progres pekerjaan">${STEPS.map(([k, l]) => `<button type="button" role="radio" class="pt-step ${k === sel ? 'on' : ''}" data-s="${k}" aria-checked="${k === sel}" ${fol ? '' : 'disabled'}>${l}</button>`).join('')}</div>
+    <div class="f" id="ptEnd" ${sel === 'done' ? '' : 'hidden'}><label for="cpEnd">Tanggal selesai</label><input class="in" type="date" id="cpEnd" value="${esc(item.end || today)}" ${fol ? '' : 'readonly'}></div>
+    <div class="f"><label for="cpRes">Apa yang sudah dilakukan?</label><textarea class="in" id="cpRes" rows="3" maxlength="4000" placeholder="Ceritakan singkat tindakan yang sudah dikerjakan" ${fol ? '' : 'readonly'}>${esc(item.result)}</textarea></div>
+    <div class="f"><label>Foto / file kondisi sesudah</label><div id="fl-sesudah"></div></div>
+    <div class="f"><label for="cpCom">Catatan untuk auditor (opsional)</label><textarea class="in" id="cpCom" rows="2" maxlength="2000" ${fol ? '' : 'readonly'}>${esc(item.comment)}</textarea></div>
+    ${fol ? '' : '<div class="err">Akun Anda bukan PIC atau auditee cabang ini, jadi hanya bisa melihat.</div>'}
+    <div class="err" id="cpErr" hidden></div>
+    <div class="pt-cta">${fol ? '<button class="btn pri block" id="cpFol" type="button">Simpan tindak lanjut</button>' : ''}<button class="btn block" id="cpClose" type="button">Tutup</button></div></div></div>`;
+  const close = () => $('#layer').innerHTML = '';
+  $('#cpClose').onclick = close; $('#sheet').onclick = e => { if (e.target.id === 'sheet') close(); };
+  const err = m => { const e = $('#cpErr'); e.textContent = m; e.hidden = !m; };
+  if (item.before && item.before.length) mountFiles(item, 'sebelum', false, err);
+  mountFiles(item, 'sesudah', fol, err);
+  document.querySelectorAll('.pt-step').forEach(b => b.onclick = () => { sel = b.dataset.s; try { navigator.vibrate && navigator.vibrate(8); } catch(_){}
+    document.querySelectorAll('.pt-step').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); $('#ptEnd').hidden = sel !== 'done'; });
+  const fb = $('#cpFol'); if (fb) fb.onclick = async () => { err('');
+    if (sel === 'done' && !$('#cpRes').value.trim()) return err('Isi dulu apa yang sudah dilakukan sebelum menandai selesai.');
+    fb.disabled = true; fb.textContent = 'Menyimpan…';
+    try { const r = await API('apiCapaUpdate', CP.id, item.id, {status: sel === 'done' ? 'Closed' : sel === 'open' ? 'Open' : 'In Progress', pct: sel === 'done' ? 100 : sel === 'open' ? 0 : Number(sel), end: $('#cpEnd').value, result: $('#cpRes').value, comment: $('#cpCom').value});
+      CP.items = r.items; CP.others = r.others; close(); drawCapaDoc();
+      if (sel === 'done') celebrate('Tindak lanjut selesai!', 'Terima kasih. Auditor akan memeriksa hasilnya.'); else toast('Tindak lanjut tersimpan'); }
+    catch(e){ err(e.message || String(e)); fb.disabled = false; fb.textContent = 'Simpan tindak lanjut'; } };
+}
 function drawCapaDoc(){
+  if (!isMem(CP.D)) return drawCapaDocPIC();
   const d = CP.D, s = site(d.site), all = ncList(), taken = new Set(CP.items.flatMap(c => c.refs)), free = all.filter(x => !taken.has(x.k));
   [...CP.sel].forEach(k => { if (!free.some(x => x.k === k)) CP.sel.delete(k); });
   const n = {open:0, prog:0, closed:0}; let sum = 0;
@@ -1047,7 +1130,7 @@ function drawCapaDoc(){
       <span class="sb" style="color:var(--muted);font-size:12.5px">${c.refs.length} issue · PIC ${esc(c.owner || '–')}${c.picEmail ? (c.seen ? ' ✓ dibuka' : c.notif ? ' · notifikasi terkirim' : '') : ''} · Target ${c.target ? fmtDate(c.target) : '–'}${c.ab ? ' · diisi ' + esc(c.ab.split('@')[0]) : ''}${c.before.length || c.after.length ? ` · 📎 ${c.before.length} sebelum / ${c.after.length} sesudah` : ''}</span></button>`;
   $('#view').innerHTML = `
     <div class="crumb"><a href="#" data-go="capa">CAPA</a> / <span>${esc(d.no)}</span></div>
-    <div class="ph"><div><h1>${esc(s ? s.name : d.site)}</h1><p>${esc(d.no)} · ${fmtDate(d.date)}</p></div></div>
+    <div class="ph"><div><h1>${esc(s ? s.name : d.site)}</h1></div></div>
     <div class="dkpi k4 kc">
       <div class="card hero"><small>% Avg. Progress CAPA</small><div class="big">${pct1(avg)}</div><small>${CP.items.length} rekomendasi dari ${all.length} issue NC</small></div>
       <div class="card k-nc"><small>Open</small><div class="big">${n.open}</div></div>
@@ -1097,6 +1180,7 @@ function mountFiles(item, slot, can, err){
   draw();
 }
 function openCapa(item, pre){
+  if (item && !isMem(CP.D)) return openCapaPIC(item);
   const all = ncList(), taken = new Set(CP.items.filter(c => !item || c.id !== item.id).flatMap(c => c.refs));
   const mineRefs = new Set(item ? item.refs : pre), cand = all.filter(x => !taken.has(x.k) && (isMem(CP.D) || mineRefs.has(x.k)));
   const first = cand.find(x => mineRefs.has(x.k)), extra = mineRefs.size > 1 ? ` (+${mineRefs.size - 1} issue terkait)` : '';
