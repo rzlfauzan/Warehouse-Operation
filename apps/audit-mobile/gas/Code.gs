@@ -12,7 +12,7 @@ var COLS = {
   DOKUMEN: ['id', 'no_formulir', 'cabang', 'tanggal', 'lead_email', 'lead_nama', 'pendamping', 'ikut_cy', 'ikut_full',
             'status', 'dibuat', 'diubah', 'dikunci', 'dikunci_oleh',
             'tanggal_akhir', 'periode', 'departemen', 'kepala_jabatan', 'kepala_nama', 'branch_nama', 'branch_email', 'pic_auditee', 'catatan',
-            'anggota', 'sop', 'konfirmasi_oleh', 'konfirmasi_waktu', 'notif_waktu', 'notif_cc', 'pic_layanan', 'berita_acara'],
+            'anggota', 'sop', 'konfirmasi_oleh', 'konfirmasi_waktu', 'notif_waktu', 'notif_cc', 'pic_layanan', 'berita_acara', 'tolak_alasan', 'tolak_waktu'],
   HASIL: ['key', 'doc_id', 'no_formulir', 'cabang', 'bagian', 'layanan', 'unit', 'tahap', 'no_langkah',
           'status_dokumen', 'status_lapangan', 'temuan', 'pelaksana_aktual', 'foto', 'diubah', 'diubah_oleh', 'foto_meta'],
   PENGGUNA: ['email', 'nama', 'peran', 'aktif', 'cabang'],
@@ -29,6 +29,9 @@ var TXT2CODE = { 'COMPLY': 'C', 'NON-COMPLY': 'NC', 'N/A': 'NA' };
 function doGet(e) {
   var t = HtmlService.createTemplateFromFile('Index');
   t.appUrl = ScriptApp.getService().getUrl();
+  var p = (e && e.parameter) || {}, boot = {};
+  if ((p.a === 'setuju' || p.a === 'ba') && /^[A-Za-z0-9-]{4,40}$/.test(String(p.d || ''))) { boot.a = p.a; boot.d = String(p.d); }
+  t.boot = JSON.stringify(boot).replace(/</g, '\\u003c');
   return t.evaluate()
     .setTitle(APP_TITLE)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
@@ -169,7 +172,7 @@ function docFromRow_(r) {
   if (akhir && akhir !== tgl) tgl = tgl + '/' + akhir;
   return { id: String(r.id), no: r.no_formulir, site: r.cabang, date: tgl, lead: r.lead_email, leadName: r.lead_nama,
     periode: r.periode || '', dept: r.departemen || '', kepJab: r.kepala_jabatan || '', kepNama: r.kepala_nama || '', bhName: r.branch_nama || '', bhEmail: String(r.branch_email || ''),
-    pic: r.pic_auditee || '', note: r.catatan || '', members: jlist_(r.anggota), sop: jlist_(r.sop), conf: ms_(r.konfirmasi_waktu), confBy: r.konfirmasi_oleh || '', notifAt: ms_(r.notif_waktu), cc: String(r.notif_cc || ''), picSvc: jobj_(r.pic_layanan), ba: jobj_(r.berita_acara),
+    pic: r.pic_auditee || '', note: r.catatan || '', members: jlist_(r.anggota), sop: jlist_(r.sop), conf: ms_(r.konfirmasi_waktu), confBy: r.konfirmasi_oleh || '', notifAt: ms_(r.notif_waktu), cc: String(r.notif_cc || ''), picSvc: jobj_(r.pic_layanan), rejReason: String(r.tolak_alasan || ''), rejAt: ms_(r.tolak_waktu), ba: jobj_(r.berita_acara),
     partner: r.pendamping, cy: r.ikut_cy === true || r.ikut_cy === 'TRUE', full: r.ikut_full === true || r.ikut_full === 'TRUE',
     status: r.status, created: ms_(r.dibuat), upd: ms_(r.diubah), locked: ms_(r.dikunci), lockedBy: r.dikunci_oleh, _row: r._row };
 }
@@ -287,6 +290,21 @@ function fmtRange_(d) {
   var a = String(d.date).split('/'), s = a[0], e = a[1] || '';
   return e && e !== s ? idDate_(s) + ' s.d. ' + idDate_(e) : idDate_(s);
 }
+function btn_(url, params, label) { // tombol link ke aplikasi (email tidak bisa menjalankan aksi langsung)
+  if (!url) return '';
+  var q = params ? '?' + Object.keys(params).map(function (k) { return k + '=' + encodeURIComponent(params[k]); }).join('&') : '';
+  return '<p style="margin:16px 0"><a href="' + url + q + '" style="background:#1769e0;color:#fff;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:bold;display:inline-block">' + esc_(label) + '</a></p>';
+}
+function parseCc_(txt) {
+  var seen = {}, out = [];
+  String(txt || '').split(/[\s,;]+/).forEach(function (e) {
+    e = e.trim().toLowerCase(); if (!e) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Error('Email CC "' + e + '" belum benar.');
+    if (!seen[e]) { seen[e] = 1; out.push(e); }
+  });
+  if (out.length > 10) throw new Error('CC maksimal 10 alamat.');
+  return out;
+}
 function notifHtml_(doc, lead, members) { // isi email ke Branch Head (dipakai pratinjau di aplikasi dan pengiriman)
   var url = ScriptApp.getService().getUrl(), esc = esc_;
   var sop = (doc.sop || []).filter(function (x) { return x.ya; }).map(function (x) {
@@ -298,8 +316,9 @@ function notifHtml_(doc, lead, members) { // isi email ke Branch Head (dipakai p
     '<p><b>No. formulir:</b> ' + esc(doc.no) + '<br><b>Cabang:</b> ' + esc(doc.site) + '<br><b>Tanggal audit:</b> ' + esc(fmtRange_(doc)) + '<br><b>Periode dicakup:</b> ' + esc(doc.periode || '-') +
     '<br><b>Departemen diaudit:</b> ' + esc(doc.dept || '-') + '<br><b>' + esc(doc.kepJab || 'Kepala departemen') + ':</b> ' + esc(doc.kepNama || '-') + '<br><b>Tim auditor:</b> ' + esc(who) + '</p>' +
     (sop ? '<p><b>SOP yang diaudit:</b></p><table style="border-collapse:collapse;font-size:13px"><tr style="text-align:left;color:#555"><th style="padding:4px 10px 4px 0">No. SOP</th><th style="padding:4px 0">Judul</th></tr>' + sop + '</table>' : '') +
-    '<p>Sebagai Branch Head Anda <b>wajib mengonfirmasi</b> notifikasi ini. Buka aplikasi, menu Dokumen audit, lalu tekan tombol Konfirmasi pada dokumen ini. Audit baru bisa dikunci setelah Anda konfirmasi.</p>' +
-    (url ? '<p><a href="' + url + '">Buka ' + esc(APP_TITLE) + '</a></p>' : '') };
+    '<p>Sebagai Branch Head Anda <b>wajib menyetujui</b> jadwal audit on-site ini. Tombol di bawah membuka halaman persetujuan: periksa jadwal, lalu tekan <b>Setujui</b>, atau <b>Tolak</b> disertai alasan bila jadwal perlu diubah. Audit baru bisa dikunci setelah Anda menyetujui.</p>' +
+    btn_(url, doc.id ? { a: 'setuju', d: doc.id } : null, 'Tinjau dan setujui jadwal audit') +
+    '<p style="color:#666;font-size:12px">Buka dengan akun Google kantor yang sama dengan email ini. Persetujuan tercatat atas nama akun dan waktu penekanan tombol.</p>' };
 }
 function notifyBranchHead_(doc, lead, members, cc) {
   var m = notifHtml_(doc, lead, members), o = { to: doc.bhEmail, name: APP_TITLE, subject: m.subject, htmlBody: m.html };
@@ -378,9 +397,28 @@ function apiConfirmDoc(docId) {
     var sh = sheet_('DOKUMEN'), now = new Date();
     sh.getRange(doc._row, COLS.DOKUMEN.indexOf('konfirmasi_oleh') + 1).setValue(u.email);
     sh.getRange(doc._row, COLS.DOKUMEN.indexOf('konfirmasi_waktu') + 1).setValue(now);
+    sh.getRange(doc._row, COLS.DOKUMEN.indexOf('tolak_alasan') + 1, 1, 2).setValues([['', '']]);
     if (doc.lead) sendMail_(doc.lead, '[Audit SOP] Branch Head mengonfirmasi ' + doc.no + ' · ' + doc.site,
       '<p>' + esc_(u.nama) + ' (Branch Head ' + esc_(doc.site) + ') telah mengonfirmasi jadwal audit <b>' + esc_(doc.no) + '</b> pada ' + Utilities.formatDate(now, 'Asia/Jakarta', 'd MMM yyyy HH:mm') + '.</p>');
     return apiGetDoc(docId);
+  });
+}
+/** Branch Head menolak jadwal dan meminta jadwal ulang. Alasan wajib. Auditor diberi tahu lewat email. */
+function apiRejectDoc(docId, alasan) {
+  var u = user_();
+  return withLock_(function () {
+    var doc = findDoc_(docId);
+    if (!doc.bhEmail || doc.bhEmail.toLowerCase() !== u.email.toLowerCase()) throw new Error('Penolakan hanya bisa dilakukan oleh Branch Head yang tercatat di cover (' + (doc.bhName || '-') + ').');
+    if (doc.conf) throw new Error('Jadwal sudah Anda setujui.');
+    var why = String(alasan || '').trim().slice(0, 1000);
+    if (why.length < 5) throw new Error('Tulis alasan penolakan atau jadwal yang diusulkan (minimal 5 huruf).');
+    var now = new Date();
+    sheet_('DOKUMEN').getRange(doc._row, COLS.DOKUMEN.indexOf('tolak_alasan') + 1, 1, 2).setValues([[why, now]]);
+    var to = [doc.lead].concat((doc.members || []).map(function (m) { return m.email; })).filter(Boolean);
+    sendMail_(to.join(','), '[Audit SOP] Branch Head meminta jadwal ulang ' + doc.no + ' · ' + doc.site,
+      '<p>' + esc_(u.nama) + ' (Branch Head ' + esc_(doc.site) + ') <b>belum menyetujui</b> jadwal audit <b>' + esc_(doc.no) + '</b> (' + esc_(fmtRange_(doc)) + ').</p><p><b>Alasan:</b><br>' + esc_(why).replace(/\n/g, '<br>') + '</p><p>Ubah jadwal di Cover, lalu kirim ulang notifikasi.</p>' +
+      btn_(ScriptApp.getService().getUrl(), { a: 'setuju', d: doc.id }, 'Buka dokumen'));
+    var r = apiGetDoc(docId); r.notice = 'Penolakan terkirim ke tim auditor.'; return r;
   });
 }
 /** Kirim ulang notifikasi ke Branch Head (lead auditor atau admin). */
@@ -393,6 +431,7 @@ function apiResendConfirm(docId, ccTxt) {
   if (!notifyBranchHead_(doc, doc.leadName, doc.members, cc)) throw new Error('Email gagal terkirim. Cek izin email aplikasi.');
   sheet_('DOKUMEN').getRange(doc._row, COLS.DOKUMEN.indexOf('notif_waktu') + 1).setValue(new Date());
   sheet_('DOKUMEN').getRange(doc._row, COLS.DOKUMEN.indexOf('notif_cc') + 1).setValue(cc.join(','));
+  sheet_('DOKUMEN').getRange(doc._row, COLS.DOKUMEN.indexOf('tolak_alasan') + 1, 1, 2).setValues([['', '']]);
   var r = apiGetDoc(docId); r.notice = 'Notifikasi dikirim ulang ke ' + doc.bhName + '.'; return r;
 }
 /** list: [{part, no, d, g, f, a, ph}] — hanya field yang dikirim yang diubah. */
@@ -690,16 +729,201 @@ function apiSetPic(docId, part, nama) {
   });
 }
 
-/** Berita Acara: isian manual (nomor, temuan utama, penandatangan). Sisanya dihitung di aplikasi dari cover, ringkasan, dan CAPA. */
+/* ================= persetujuan Berita Acara (berjenjang, dari terbawah ke tertinggi) ================= */
+/* Level 1: PIC Auditee Operation dan HSE (paralel) -> level 2: Lead Auditor -> level 3: Branch Head. Ubah urutan di sini. */
+var BA_ROLES = [
+  { k: 'ops', lvl: 1, label: 'PIC Auditee Departemen Operation' },
+  { k: 'hse', lvl: 1, label: 'PIC Auditee Departemen HSE' },
+  { k: 'lead', lvl: 2, label: 'Lead Auditor' },
+  { k: 'bh', lvl: 3, label: 'Branch Head' }
+];
+function baOf_(doc) {
+  var b = doc.ba || {};
+  return { no: b.no || '', temuan: b.temuan || '', picOps: b.picOps || '', picOpsEmail: b.picOpsEmail || '', picHse: b.picHse || '', picHseEmail: b.picHseEmail || '',
+    st: b.st || 'draft', lvl: b.lvl || 1, ap: b.ap || {}, rej: b.rej || null, cc: b.cc || '', sentAt: b.sentAt || null, sentBy: b.sentBy || '', finalAt: b.finalAt || null };
+}
+function baWho_(doc, ba, k) {
+  if (k === 'ops') return { nama: ba.picOps, email: ba.picOpsEmail };
+  if (k === 'hse') return { nama: ba.picHse, email: ba.picHseEmail };
+  if (k === 'lead') return { nama: doc.leadName, email: doc.lead };
+  return { nama: doc.bhName, email: doc.bhEmail };
+}
+function baRolesAt_(lvl) { return BA_ROLES.filter(function (r) { return r.lvl === lvl; }); }
+function baMaxLvl_() { return BA_ROLES.reduce(function (m, r) { return Math.max(m, r.lvl); }, 1); }
+function baWrite_(doc, ba) { sheet_('DOKUMEN').getRange(doc._row, COLS.DOKUMEN.indexOf('berita_acara') + 1).setValue(JSON.stringify(ba)); }
+function baAtTxt_(ms) { return Utilities.formatDate(new Date(ms), 'Asia/Jakarta', 'd MMM yyyy HH:mm') + ' WIB'; }
+function baEmailsAt_(doc, ba, lvl, onlyPending) {
+  var seen = {}, out = [];
+  baRolesAt_(lvl).forEach(function (r) { if (onlyPending && ba.ap[r.k]) return; var e = String(baWho_(doc, ba, r.k).email || '').toLowerCase(); if (e && !seen[e]) { seen[e] = 1; out.push(e); } });
+  return out;
+}
+function baCheck_(doc, ba) {
+  if (doc.status !== 'final') throw new Error('Kunci dokumen audit dulu. Berita Acara baru bisa diajukan setelah angka final.');
+  if (!doc.bhEmail) throw new Error('Email Branch Head belum ada di cover.');
+  if (!ba.no) throw new Error('Isi Nomor BA.');
+  [['picOps', 'picOpsEmail', 'PIC Operation'], ['picHse', 'picHseEmail', 'PIC HSE']].forEach(function (x) {
+    if (!ba[x[0]]) throw new Error('Isi nama ' + x[2] + '.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ba[x[1]])) throw new Error('Email ' + x[2] + ' belum benar. Email dipakai untuk mengirim permintaan persetujuan.');
+  });
+}
+function baMail_(doc, ba, lvl, kind) { // {subject, html}: permintaan persetujuan untuk level lvl
+  var url = ScriptApp.getService().getUrl(), esc = esc_, t = summarize_(doc, answersOf_(doc.id));
+  var pct = (t.C + t.NC) ? (t.C / (t.C + t.NC) * 100).toFixed(1).replace('.', ',') + '%' : '-';
+  var chain = BA_ROLES.map(function (r) {
+    var w = baWho_(doc, ba, r.k), a = ba.ap[r.k];
+    var st = a ? 'Disetujui ' + baAtTxt_(a.at) : (r.lvl === lvl ? '<b>Menunggu persetujuan</b>' : (r.lvl < lvl ? 'Menunggu' : 'Menunggu level sebelumnya'));
+    return '<tr><td style="padding:3px 12px 3px 0;color:#555">Level ' + r.lvl + '</td><td style="padding:3px 12px 3px 0">' + esc(r.label) + '</td><td style="padding:3px 12px 3px 0">' + esc(w.nama || '-') + '</td><td style="padding:3px 0">' + st + '</td></tr>';
+  }).join('');
+  var head = kind === 'remind' ? 'Pengingat: Berita Acara berikut menunggu persetujuan Anda.' : 'Berita Acara Audit SOP berikut menunggu persetujuan Anda.';
+  var names = baRolesAt_(lvl).map(function (r) { return baWho_(doc, ba, r.k).nama; }).filter(Boolean).join(' / ');
+  return { subject: '[Audit SOP] Persetujuan Berita Acara ' + ba.no + ' · ' + doc.site,
+    html: '<p>Yth. ' + esc(names) + ',</p><p>' + head + '</p>' +
+    '<p><b>Nomor BA:</b> ' + esc(ba.no) + '<br><b>No. formulir:</b> ' + esc(doc.no) + '<br><b>Cabang:</b> ' + esc(doc.site) + '<br><b>Tanggal audit:</b> ' + esc(fmtRange_(doc)) +
+    '<br><b>Lead auditor:</b> ' + esc(doc.leadName) + '<br><b>Hasil:</b> ' + pct + ' compliance, ' + t.NC + ' temuan Non-Comply</p>' +
+    '<p><b>Alur persetujuan (dari level terbawah ke tertinggi):</b></p><table style="border-collapse:collapse;font-size:13px">' + chain + '</table>' +
+    '<p>Persetujuan lewat tombol di bawah <b>menggantikan tanda tangan</b> pada Berita Acara. Periksa isinya di aplikasi, lalu tekan <b>Setujui</b>, atau <b>Tolak</b> disertai alasan.</p>' +
+    btn_(url, { a: 'ba', d: doc.id }, 'Tinjau dan setujui Berita Acara') +
+    '<p style="color:#666;font-size:12px">Buka dengan akun Google kantor yang sama dengan email ini. Persetujuan tercatat atas nama akun dan waktu penekanan tombol.</p>' };
+}
+function baSend_(doc, ba, lvl, ccList, kind) {
+  var m = baMail_(doc, ba, lvl, kind), to = baEmailsAt_(doc, ba, lvl, true);
+  if (!to.length) return true;
+  var o = { to: to.join(','), name: APP_TITLE, subject: m.subject, htmlBody: m.html };
+  var cc = (ccList || []).filter(function (e) { return to.indexOf(e) < 0; }); if (cc.length) o.cc = cc.join(',');
+  try { MailApp.sendEmail(o); return true; } catch (e) { Logger.log('baSend_: ' + e); return false; }
+}
+function baDefaultCc_(doc, ba, lvl) { // usulan CC: anggota auditor dan pihak lain di alur, selain penerima email ini
+  var to = baEmailsAt_(doc, ba, lvl, true), seen = {}, out = [];
+  (doc.members || []).map(function (m) { return m.email; }).concat(BA_ROLES.map(function (r) { return baWho_(doc, ba, r.k).email; })).forEach(function (e) {
+    e = String(e || '').toLowerCase(); if (e && to.indexOf(e) < 0 && !seen[e]) { seen[e] = 1; out.push(e); } });
+  return out;
+}
 function apiSaveBA(docId, f) {
   var u = user_(); mustWrite_(u);
   return withLock_(function () {
     var doc = findDoc_(docId); mustEdit_(u, doc);
+    var ba = baOf_(doc);
+    if (ba.st === 'review' || ba.st === 'final') throw new Error('Berita Acara sedang diproses persetujuan' + (ba.st === 'final' ? ' dan sudah final' : '. Tarik kembali dulu bila perlu mengubah isinya') + '.');
     f = f || {};
     var cl = function (v, n) { return String(v == null ? '' : v).replace(/\r/g, '').trim().slice(0, n); };
-    var ba = { no: cl(f.no, 60), temuan: cl(f.temuan, 4000), picOps: cl(f.picOps, 120), picHse: cl(f.picHse, 120), tgl: cl(f.tgl, 10) };
-    if (ba.tgl && !/^\d{4}-\d{2}-\d{2}$/.test(ba.tgl)) throw new Error('Tanggal penandatanganan belum benar.');
-    sheet_('DOKUMEN').getRange(doc._row, COLS.DOKUMEN.indexOf('berita_acara') + 1).setValue(JSON.stringify(ba));
+    var mail = function (v) { v = cl(v, 120).toLowerCase(); if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw new Error('Email "' + v + '" belum benar.'); return v; };
+    ba.no = cl(f.no, 60); ba.temuan = cl(f.temuan, 4000); ba.picOps = cl(f.picOps, 120); ba.picHse = cl(f.picHse, 120);
+    ba.picOpsEmail = mail(f.picOpsEmail); ba.picHseEmail = mail(f.picHseEmail);
+    baWrite_(doc, ba);
     return { ba: ba };
+  });
+}
+/** Pratinjau email permintaan persetujuan (level pertama, atau level berjalan bila sedang diproses). */
+function apiBAPreview(docId) {
+  var u = user_(); mustWrite_(u);
+  var doc = findDoc_(docId); mustEdit_(u, doc);
+  var ba = baOf_(doc); baCheck_(doc, ba);
+  if (ba.st === 'final') throw new Error('Berita Acara sudah disetujui lengkap.');
+  var lvl = ba.st === 'review' ? ba.lvl : 1, m = baMail_(doc, ba, lvl, ba.st === 'review' ? 'remind' : 'new');
+  return { to: baEmailsAt_(doc, ba, lvl, true).join(', '), cc: ba.st === 'review' && ba.cc ? ba.cc.split(',') : baDefaultCc_(doc, ba, lvl), subject: m.subject, html: m.html };
+}
+/** Ajukan Berita Acara: kirim email ke penyetuju level 1. */
+function apiBASubmit(docId, ccTxt) {
+  var u = user_(); mustWrite_(u);
+  return withLock_(function () {
+    var doc = findDoc_(docId); mustEdit_(u, doc);
+    var ba = baOf_(doc);
+    if (ba.st === 'review' || ba.st === 'final') throw new Error('Berita Acara sudah diajukan.');
+    baCheck_(doc, ba);
+    var cc = parseCc_(ccTxt);
+    ba.st = 'review'; ba.lvl = 1; ba.ap = {}; ba.rej = null; ba.cc = cc.join(','); ba.sentAt = Date.now(); ba.sentBy = u.email;
+    if (!baSend_(doc, ba, 1, cc, 'new')) throw new Error('Email gagal terkirim. Cek izin email aplikasi.');
+    baWrite_(doc, ba);
+    var r = apiGetDoc(docId); r.notice = 'Berita Acara diajukan. Email persetujuan dikirim ke ' + baRolesAt_(1).map(function (x) { return baWho_(doc, ba, x.k).nama; }).join(' dan ') + '.'; return r;
+  });
+}
+/** Kirim ulang pengingat ke penyetuju level berjalan. */
+function apiBARemind(docId, ccTxt) {
+  var u = user_(); mustWrite_(u);
+  return withLock_(function () {
+    var doc = findDoc_(docId); mustEdit_(u, doc);
+    var ba = baOf_(doc);
+    if (ba.st !== 'review') throw new Error('Berita Acara tidak sedang menunggu persetujuan.');
+    var cc = parseCc_(ccTxt);
+    if (!baSend_(doc, ba, ba.lvl, cc, 'remind')) throw new Error('Email gagal terkirim. Cek izin email aplikasi.');
+    ba.cc = cc.join(','); baWrite_(doc, ba);
+    var r = apiGetDoc(docId); r.notice = 'Pengingat dikirim.'; return r;
+  });
+}
+/** Tarik kembali pengajuan (atau setelah ditolak) supaya isi bisa diubah. Semua persetujuan yang sudah masuk dibatalkan. */
+function apiBAWithdraw(docId) {
+  var u = user_(); mustWrite_(u);
+  return withLock_(function () {
+    var doc = findDoc_(docId); mustEdit_(u, doc);
+    var ba = baOf_(doc);
+    if (ba.st === 'final') throw new Error('Berita Acara sudah disetujui lengkap dan tidak bisa ditarik.');
+    if (ba.st === 'review') {
+      var to = baEmailsAt_(doc, ba, ba.lvl, true);
+      if (to.length) sendMail_(to.join(','), '[Audit SOP] Berita Acara ' + ba.no + ' ditarik kembali', '<p>Berita Acara <b>' + esc_(ba.no) + '</b> (' + esc_(doc.site) + ') ditarik kembali oleh ' + esc_(u.nama) + ' untuk diperbaiki. Persetujuan Anda belum diperlukan. Email baru akan dikirim saat diajukan ulang.</p>');
+    }
+    ba.st = 'draft'; ba.lvl = 1; ba.ap = {}; ba.rej = null; baWrite_(doc, ba);
+    var r = apiGetDoc(docId); r.notice = 'Berita Acara ditarik kembali. Isi bisa diubah.'; return r;
+  });
+}
+function baMine_(doc, ba, u) { // peran akun ini pada level yang sedang berjalan dan belum menyetujui
+  var e = String(u.email).toLowerCase();
+  return baRolesAt_(ba.lvl).filter(function (r) { return !ba.ap[r.k] && String(baWho_(doc, ba, r.k).email || '').toLowerCase() === e; });
+}
+function baWhyNot_(doc, ba, u) {
+  var e = String(u.email).toLowerCase(), mine = BA_ROLES.filter(function (r) { return String(baWho_(doc, ba, r.k).email || '').toLowerCase() === e; });
+  if (!mine.length) return 'Akun ' + u.email + ' tidak tercatat sebagai penyetuju Berita Acara ini.';
+  if (mine.every(function (r) { return ba.ap[r.k]; })) return 'Anda sudah menyetujui Berita Acara ini.';
+  var cur = baRolesAt_(ba.lvl).filter(function (r) { return !ba.ap[r.k]; }).map(function (r) { return r.label; }).join(' dan ');
+  return 'Belum giliran Anda. Persetujuan berjalan dari level terbawah ke tertinggi, saat ini menunggu: ' + cur + '.';
+}
+/** Penyetuju menekan Setujui. Tercatat atas akun yang login, lalu giliran naik ke level berikutnya. */
+function apiBAApprove(docId) {
+  var u = user_();
+  return withLock_(function () {
+    var doc = findDoc_(docId), ba = baOf_(doc);
+    if (ba.st !== 'review') throw new Error(ba.st === 'final' ? 'Berita Acara sudah disetujui lengkap.' : 'Berita Acara ini tidak sedang menunggu persetujuan.');
+    var mine = baMine_(doc, ba, u);
+    if (!mine.length) throw new Error(baWhyNot_(doc, ba, u));
+    var now = Date.now();
+    mine.forEach(function (r) { ba.ap[r.k] = { nama: baWho_(doc, ba, r.k).nama, email: u.email, at: now }; });
+    var notice = 'Persetujuan Anda tercatat.';
+    var left = baRolesAt_(ba.lvl).filter(function (r) { return !ba.ap[r.k]; });
+    if (!left.length) {
+      var cc = ba.cc ? ba.cc.split(',') : [];
+      if (ba.lvl < baMaxLvl_()) {
+        ba.lvl++;
+        var ok = baSend_(doc, ba, ba.lvl, cc, 'new');
+        notice += ok ? ' Permintaan persetujuan diteruskan ke level berikutnya.' : ' Email ke level berikutnya gagal terkirim, minta auditor mengirim pengingat.';
+      } else {
+        ba.st = 'final'; ba.finalAt = now;
+        var all = [], seen = {};
+        BA_ROLES.forEach(function (r) { var e = String(baWho_(doc, ba, r.k).email || '').toLowerCase(); if (e && !seen[e]) { seen[e] = 1; all.push(e); } });
+        var rows = BA_ROLES.map(function (r) { var a = ba.ap[r.k]; return '<tr><td style="padding:3px 12px 3px 0">' + esc_(r.label) + '</td><td style="padding:3px 12px 3px 0">' + esc_(a.nama) + '</td><td style="padding:3px 0">' + baAtTxt_(a.at) + '</td></tr>'; }).join('');
+        try { MailApp.sendEmail({ to: all.join(','), cc: cc.filter(function (e) { return !seen[e]; }).join(','), name: APP_TITLE, subject: '[Audit SOP] Berita Acara ' + ba.no + ' disetujui lengkap · ' + doc.site,
+          htmlBody: '<p>Berita Acara <b>' + esc_(ba.no) + '</b> (' + esc_(doc.site) + ', ' + esc_(fmtRange_(doc)) + ') telah <b>disetujui oleh semua pihak</b>.</p><table style="border-collapse:collapse;font-size:13px">' + rows + '</table>' + btn_(ScriptApp.getService().getUrl(), { a: 'ba', d: doc.id }, 'Buka dan cetak Berita Acara') }); } catch (e) { Logger.log('final mail: ' + e); }
+        notice = 'Berita Acara disetujui lengkap.';
+      }
+    }
+    baWrite_(doc, ba);
+    var r = apiGetDoc(docId); r.notice = notice; return r;
+  });
+}
+/** Penyetuju menolak. Semua persetujuan dibatalkan; auditor memperbaiki lalu mengajukan ulang. */
+function apiBAReject(docId, alasan) {
+  var u = user_();
+  return withLock_(function () {
+    var doc = findDoc_(docId), ba = baOf_(doc);
+    if (ba.st !== 'review') throw new Error('Berita Acara ini tidak sedang menunggu persetujuan.');
+    var mine = baMine_(doc, ba, u);
+    if (!mine.length) throw new Error(baWhyNot_(doc, ba, u));
+    var why = String(alasan || '').trim().slice(0, 1000);
+    if (why.length < 5) throw new Error('Tulis alasan penolakan (minimal 5 huruf).');
+    ba.st = 'rejected'; ba.ap = {}; ba.lvl = 1; ba.rej = { role: mine[0].label, nama: baWho_(doc, ba, mine[0].k).nama, email: u.email, alasan: why, at: Date.now() };
+    baWrite_(doc, ba);
+    var to = [doc.lead].concat((doc.members || []).map(function (m) { return m.email; })).filter(Boolean);
+    sendMail_(to.join(','), '[Audit SOP] Berita Acara ' + ba.no + ' ditolak · ' + doc.site,
+      '<p>' + esc_(ba.rej.nama) + ' (' + esc_(ba.rej.role) + ') <b>menolak</b> Berita Acara <b>' + esc_(ba.no) + '</b>.</p><p><b>Alasan:</b><br>' + esc_(why).replace(/\n/g, '<br>') + '</p><p>Semua persetujuan yang sudah masuk dibatalkan. Perbaiki isinya, lalu ajukan ulang.</p>' +
+      btn_(ScriptApp.getService().getUrl(), { a: 'ba', d: doc.id }, 'Buka Berita Acara'));
+    var r = apiGetDoc(docId); r.notice = 'Penolakan terkirim ke tim auditor.'; return r;
   });
 }

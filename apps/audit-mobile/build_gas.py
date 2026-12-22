@@ -59,7 +59,7 @@ data_html = ('<script>\n/* Dibangun otomatis oleh apps/audit-mobile/build_gas.py
 idx = (H/'gas/Index.html').read_text()
 app = (H/'gas/App.html').read_text()
 mock = '<script>\n' + (H/'preview_mock.js').read_text() + '</script>\n'
-body = (idx.replace("<?!= include('Data') ?>", data_html + mock).replace("<?!= include('App') ?>", app)
+body = (idx.replace("<?!= include('Data') ?>", data_html + mock).replace("<?!= include('App') ?>", app).replace("<?!= boot ?>", "{}")
            )
 head2 = re.search(r'<head>(.*?)</head>', body, re.S).group(1)
 head2 = head2.replace('<base target="_top">\n', '').replace('<meta charset="utf-8">\n', '')
